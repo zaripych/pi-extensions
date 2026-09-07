@@ -8,7 +8,7 @@ export async function setupTmpDir() {
   const dir = await mkdtemp(join(tmpdir(), 'pi-test-'))
 
   return {
-    tmpDir: () => dir,
+    tmpdir: () => dir,
     createTempFile: async (
       params: ({ content: string } | { randomTextLength: number }) & {
         fileName?: string
@@ -30,7 +30,7 @@ export async function setupTmpDir() {
       return { filePath }
     },
     [Symbol.asyncDispose]: async () => {
-      await rm(dir, { recursive: true })
+      await rm(dir, { recursive: true, force: true })
     },
   }
 }

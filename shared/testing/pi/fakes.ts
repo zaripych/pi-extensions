@@ -2,6 +2,7 @@ import type {
   BashToolCallEvent,
   BeforeAgentStartEvent,
   ModelRegistry,
+  ModelRuntime,
   ReadToolCallEvent,
   SessionShutdownEvent,
   SessionStartEvent,
@@ -55,6 +56,20 @@ export function fakeModelRegistry(params?: {
     getRegisteredProviderIds: () => [],
     getRegisteredNativeProvider: () => undefined,
     getRegisteredProviderConfig: () => undefined,
+  })
+}
+
+/** A model runtime exposing the given (or a single random) model. */
+export function fakeModelRuntime(params?: {
+  models?: Model<Api>[]
+}): ModelRuntime {
+  const models = params?.models ?? [fakeModel()]
+  return fromPartial<ModelRuntime>({
+    getAvailableSnapshot: () => models,
+    getModel: (provider: string, id: string) =>
+      models.find((m) => m.provider === provider && m.id === id),
+    refresh: async () => ({ aborted: false, errors: new Map() }),
+    getError: () => undefined,
   })
 }
 

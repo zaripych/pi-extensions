@@ -13,6 +13,7 @@ type SetupPiRuntimeHarnessDeps = {
   hasUI: () => boolean
   mode: () => ExtensionContext['mode']
   modelRegistry: () => ModelRegistry
+  scopedModels: () => ExtensionContext['scopedModels']
   getToolNames: () => string[]
 }
 
@@ -60,6 +61,9 @@ export async function setupPiRuntime(deps: SetupPiRuntimeHarnessDeps) {
     },
     cwd: faker.system.directoryPath(),
     modelRegistry: deps.modelRegistry(),
+    get scopedModels() {
+      return deps.scopedModels()
+    },
     mode: deps.mode(),
   })
 

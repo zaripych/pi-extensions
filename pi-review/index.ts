@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent'
-import { registerReviewAuthor } from './review-author/registerReviewAuthor'
-import { registerReviewCommand } from './review-command/register'
+import { registerReviewAuthor } from './src/registerReviewAuthor'
+import { registerReviewCommand } from './src/register'
 
 export default function (pi: ExtensionAPI) {
   registerReviewAuthor(pi)

@@ -9,7 +9,7 @@ const execFileAsync = promisify(execFile)
 
 export async function setupGitRepo() {
   const tmpDir = await setupTmpDir()
-  const dir = tmpDir.tmpDir()
+  const dir = tmpDir.tmpdir()
 
   const git = async (...args: string[]) => {
     const { stdout } = await execFileAsync('git', args, { cwd: dir })

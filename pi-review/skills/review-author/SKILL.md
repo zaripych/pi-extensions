@@ -13,8 +13,8 @@ Create a focused `*.review.md` rubric for pi-review.
 
 Before drafting, read these files completely:
 
-- `../../config/review-prompt.md` for the immutable review contract
-- `../../review-output/reviewOutputSchema.ts` for the output schema
+- `../../src/config/review-prompt.md` for the immutable review contract
+- `../../src/output/reviewOutputSchema.ts` for the output schema
 - [review-instructions.template.md](review-instructions.template.md) as the starting shape
 
 ## Guardrail

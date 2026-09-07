@@ -1,4 +1,5 @@
 import {
+  normalizeContext,
   type Api,
   type Model,
   type ProviderStreams,
@@ -113,9 +114,9 @@ export function createSingleShotRequest(params: {
     }
     const stream = resolveApi(params.model).streamSimple(
       params.model,
-      {
+      normalizeContext({
         messages: [{ role: 'user', content: prompt, timestamp: Date.now() }],
-      },
+      }),
       {
         apiKey: resolution.auth.apiKey,
         headers: resolution.auth.headers,

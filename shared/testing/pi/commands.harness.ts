@@ -49,6 +49,9 @@ export const setupPiCommands = configureHarnesses(
         cwd: ctx.cwd,
         mode: ctx.mode,
         modelRegistry: ctx.modelRegistry,
+        get scopedModels() {
+          return ctx.scopedModels
+        },
       })
       await command.options.handler(args, commandCtx)
     }

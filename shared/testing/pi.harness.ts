@@ -18,12 +18,14 @@ const defaultTestDeps: {
   getToolNames: () => string[]
   mode: () => ExtensionContext['mode']
   modelRegistry: () => ModelRegistry
+  scopedModels: () => ExtensionContext['scopedModels']
 } = {
   getFlag: () => undefined,
   hasUI: () => true,
   getToolNames: () => ['read', 'grep', 'find', 'ls', 'write', 'edit', 'bash'],
   mode: () => 'tui',
   modelRegistry: () => fakeModelRegistry(),
+  scopedModels: () => [],
 }
 
 /** Raw key sequences for pressKey and handleInput tests. */
