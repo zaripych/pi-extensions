@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { isCallable, wrapOnce } from './helpers'
+import { initializeHookRegistry } from './registerSetupHook'
 import type {
   AnyFunction,
   AnyHarness,
@@ -39,6 +40,12 @@ type DepsFromParams<Params> = Params extends {
     ? FunctionDeps<D>
     : never
 
+/**
+ * Use to configure dependency mocks, giving user overrides priority over
+ * default implementations.
+ *
+ * @see [Testing harness guide](../docs/testing-harness.md) for usage and examples.
+ */
 export function configureDependencies<
   const Params extends
     | ConfigureDependenciesParams<DependencyTypeSource>
@@ -52,6 +59,9 @@ export function configureDependencies<
     | Partial<Record<string, unknown>>
     | undefined
   // oxlint-enable typescript/consistent-type-assertions
+
+  const registry = initializeHookRegistry()
+
   const userFunctionKeys = Object.keys(userDeps ?? {}).filter(
     (key) => typeof userDeps?.[key] === 'function'
   )
@@ -64,13 +74,15 @@ export function configureDependencies<
   for (const key of keys) {
     if (userDeps && key in userDeps) {
       const value = userDeps[key]
-      result[key] = isCallable(value) ? wrapOnce(value) : value
+      const prepared = isCallable(value) ? wrapOnce(value) : value
+      result[key] = registry.apply({ key, value: prepared })
     } else {
       const configurator =
         // oxlint-disable typescript/consistent-type-assertions -- dynamic key access into generic Configurators type
         (configurators as Record<string, AnyFunction | undefined>)[key]
       // oxlint-enable typescript/consistent-type-assertions
-      result[key] = configurator ? wrapOnce(configurator) : vi.fn<AnyFunction>()
+      const mock = configurator ? wrapOnce(configurator) : vi.fn<AnyFunction>()
+      result[key] = registry.apply({ key, value: mock })
     }
   }
 

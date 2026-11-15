@@ -1,8 +1,6 @@
 {
   "name": "@aliou/pi-neuralwatt",
   "version": "0.15.2",
-  "license": "MIT",
-  "type": "module",
   "private": false,
   "keywords": [
     "pi-package",
@@ -13,18 +11,8 @@
     "type": "git",
     "url": "https://github.com/aliou/pi-neuralwatt"
   },
-  "pi": {
-    "extensions": [
-      "./extensions/provider/index.ts",
-      "./extensions/command-quotas/index.ts",
-      "./extensions/quota-warnings/index.ts",
-      "./extensions/sub-bar-integration/index.ts"
-    ],
-    "video": "https://assets.aliou.me/github/aliou/pi-neuralwatt/demo.mp4"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "license": "MIT",
+  "type": "module",
   "files": [
     "src",
     "extensions",
@@ -33,14 +21,24 @@
     "!src/**/*.test.ts",
     "!extensions/**/*.test.ts"
   ],
+  "scripts": {
+    "changeset": "changeset",
+    "check:lockfile": "pnpm install --frozen-lockfile --ignore-scripts",
+    "check:models": "tsx scripts/check-models.ts",
+    "check:schema": "pi-settings-schema -p src/config/types.ts -t NeuralwattConfig -o schema.json --version 0.12.0 --check",
+    "format": "biome check --write",
+    "gen:schema": "pi-settings-schema -p src/config/types.ts -t NeuralwattConfig -o schema.json --version 0.12.0",
+    "lint": "biome check",
+    "prepare": "[ -d .git ] && husky || true",
+    "release": "pnpm changeset publish",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "version": "changeset version"
+  },
   "dependencies": {
     "@aliou/pi-utils-settings": "^0.19.1",
     "@aliou/pi-utils-ui": "^0.5.0"
-  },
-  "peerDependencies": {
-    "@earendil-works/pi-ai": ">=0.84.0",
-    "@earendil-works/pi-coding-agent": ">=0.84.0",
-    "@earendil-works/pi-tui": "*"
   },
   "devDependencies": {
     "@aliou/biome-plugins": "^0.11.0",
@@ -53,31 +51,14 @@
     "husky": "^9.1.7",
     "ts-json-schema-generator": "^2.4.0",
     "tsx": "4.23.12",
-    "typescript": "^5.9.3",
+    "typescript": "7.0.2",
     "vitest": "^4.0.18"
   },
-  "pnpm": {
-    "overrides": {
-      "@earendil-works/pi-ai": "$@earendil-works/pi-coding-agent",
-      "@earendil-works/pi-tui": "$@earendil-works/pi-coding-agent"
-    }
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=0.84.0",
+    "@earendil-works/pi-coding-agent": ">=0.84.0",
+    "@earendil-works/pi-tui": "*"
   },
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "biome check",
-    "format": "biome check --write",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "check:models": "tsx scripts/check-models.ts",
-    "gen:schema": "pi-settings-schema -p src/config/types.ts -t NeuralwattConfig -o schema.json --version 0.12.0",
-    "check:schema": "pi-settings-schema -p src/config/types.ts -t NeuralwattConfig -o schema.json --version 0.12.0 --check",
-    "check:lockfile": "pnpm install --frozen-lockfile --ignore-scripts",
-    "prepare": "[ -d .git ] && husky || true",
-    "changeset": "changeset",
-    "version": "changeset version",
-    "release": "pnpm changeset publish"
-  },
-  "packageManager": "pnpm@10.26.1",
   "peerDependenciesMeta": {
     "@earendil-works/pi-ai": {
       "optional": true
@@ -88,5 +69,24 @@
     "@earendil-works/pi-tui": {
       "optional": true
     }
+  },
+  "packageManager": "pnpm@10.26.1",
+  "publishConfig": {
+    "access": "public"
+  },
+  "pnpm": {
+    "overrides": {
+      "@earendil-works/pi-ai": "$@earendil-works/pi-coding-agent",
+      "@earendil-works/pi-tui": "$@earendil-works/pi-coding-agent"
+    }
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/provider/index.ts",
+      "./extensions/command-quotas/index.ts",
+      "./extensions/quota-warnings/index.ts",
+      "./extensions/sub-bar-integration/index.ts"
+    ],
+    "video": "https://assets.aliou.me/github/aliou/pi-neuralwatt/demo.mp4"
   }
 }

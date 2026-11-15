@@ -7,15 +7,20 @@
  */
 type DeferredCallback = () => unknown
 
+/** @internal */
 export class AsyncDisposableStack {
   private readonly callbacks: DeferredCallback[] = []
+  private readonly uniqueCallbacks = new Set<DeferredCallback>()
   private disposed = false
 
   defer(fn: DeferredCallback): void {
     if (this.disposed) {
       throw new Error('AsyncDisposableStack already disposed')
     }
-    this.callbacks.push(fn)
+    if (!this.uniqueCallbacks.has(fn)) {
+      this.callbacks.push(fn)
+      this.uniqueCallbacks.add(fn)
+    }
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

@@ -1,11 +1,12 @@
 import { expectTypeOf } from 'expect-type'
-import type { MockInstance, MockedFunction } from 'vitest'
+import type { Mock, MockedFunction } from 'vitest'
 import { describe, expect, it } from 'vitest'
 import { combineHarnesses } from './combineHarnesses'
 import type {
   CombinedDeps,
   ExtractDeps,
   HarnessDeps,
+  SimplifyDeps,
   UserDepsMark,
 } from './types'
 
@@ -35,6 +36,18 @@ describe('shared harness types', () => {
       alpha?: () => Promise<string>
       beta?: (x: number) => number
     }>()
+  })
+
+  it('SimplifyDeps does not preserve generic signatures when stripping defaultDeps', () => {
+    function read<T>(params: { value: T }): T {
+      return params.value
+    }
+    read.defaultDeps = { log: (_message: string) => {} }
+    type Result = SimplifyDeps<{ read: typeof read }>
+
+    expectTypeOf<Result['read']>().toEqualTypeOf<
+      (params: { value: unknown }) => unknown
+    >()
   })
 
   it('CombinedDeps merges parameter types of multiple harnesses', () => {
@@ -107,10 +120,10 @@ describe('object dependency typing', () => {
     await using harness = await setup()
 
     expectTypeOf(harness.store.list).toEqualTypeOf<
-      (() => string[]) & MockInstance<() => string[]>
+      (() => string[]) & Mock<() => string[]>
     >()
     expectTypeOf(harness.store.cancel).toEqualTypeOf<
-      ((id: string) => void) & MockInstance<(id: string) => void>
+      ((id: string) => void) & Mock<(id: string) => void>
     >()
     expectTypeOf(harness.store.createdAt).toEqualTypeOf<Date>()
   })

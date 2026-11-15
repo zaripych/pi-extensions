@@ -1,7 +1,20 @@
-import type { MockInstance, Mock, MockedFunction } from 'vitest'
+import type { Mock, MockedFunction } from 'vitest'
+// oxlint-disable-next-line no-unused-vars -- referenced by the JSDoc link
+import type { preserveCallSignature } from './preserveCallSignature'
 
+/**
+ * Strips static properties like `defaultDeps` from function-typed entries.
+ *
+ * Functions without static properties are kept unchanged.
+ *
+ * Reconstructing the signature erases generic parameters. Use
+ * {@link preserveCallSignature} when declaring a dependency to preserve its
+ * generic signature.
+ */
 type SimplifyFunction<T> = T extends (...args: infer A) => infer R
-  ? (...args: A) => R
+  ? [keyof T] extends [never]
+    ? T
+    : (...args: A) => R
   : T
 
 export type SimplifyDeps<D> = {
@@ -48,12 +61,18 @@ type IfWrappableObject<T> = T extends AnyFunction
 type MockifyObjectMethods<T> = {
   [K in keyof T & string as K extends 'constructor'
     ? never
-    : K]: T[K] extends AnyFunction ? T[K] & MockInstance<T[K]> : T[K]
+    : K]: T[K] extends AnyFunction
+    ? T[K] extends Mock
+      ? T[K]
+      : T[K] & Mock<T[K]>
+    : T[K]
 } & T
 
 export type MockifyFunctions<T> = {
-  [K in keyof T]: T[K] extends (...args: infer A) => infer R
-    ? Mock<(...args: A) => R>
+  [K in keyof T]: T[K] extends AnyFunction
+    ? T[K] extends Mock
+      ? T[K]
+      : T[K] & Mock<T[K]>
     : IfWrappableObject<T[K]> extends true
       ? MockifyObjectMethods<T[K]>
       : T[K]

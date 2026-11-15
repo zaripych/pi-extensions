@@ -16,7 +16,7 @@ pnpm run verify
 
 This runs in parallel, bailing on the first failure:
 
-1. `pnpm run typecheck` — TypeScript type checking (`tsgo --noEmit`)
+1. `pnpm run typecheck` — TypeScript type checking (`tsc --noEmit`)
 2. `pnpm run lint` — Oxlint checks
 3. `pnpm run test-changed` — Vitest tests on changed files only
 

@@ -1,11 +1,11 @@
 const allJs = '*.(js|ts|mjs|mts|tsx)'
 
 export default {
-  [`!(${allJs})`]: 'prettier --write -u',
+  [`!(${allJs}|package.json)`]: 'prettier --write -u',
   [allJs]: [
     'oxlint --fix --no-error-on-unmatched-pattern',
     'prettier --write -u',
-    () => 'tsgo --noEmit --pretty',
+    () => 'pnpm run typecheck',
   ],
-  'package.json': () => 'npm exec sort-package-json',
+  'package.json': ['sort-package-json', 'prettier --write -u'],
 }

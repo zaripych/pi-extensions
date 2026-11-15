@@ -1,11 +1,13 @@
 import { type Mock, vi } from 'vitest'
 
+/** @internal */
 export function isCallable(
   value: unknown
 ): value is (...args: unknown[]) => unknown {
   return typeof value === 'function'
 }
 
+/** @internal */
 export function wrapOnce<T extends (...args: never[]) => unknown>(
   fn: T
 ): Mock | T {
@@ -30,8 +32,9 @@ const objectDenyList: unknown[] = [
 ]
 
 /**
- * A wrappable object is any object not on the deny list. Its methods are
- * wrapped in place; functions are wrapped separately.
+ * A wrappable object is any object not on the deny list.
+ *
+ * @internal
  */
 export function isWrappableObject(
   value: unknown
@@ -72,16 +75,14 @@ function findDataDescriptorValue(root: object, name: string): unknown {
 }
 
 /**
- * Wraps an object's methods in place, one level deep. String keys only,
- * `constructor` excluded, data descriptors only. Already-mocked functions
- * are not re-wrapped.
+ * @internal
  */
-export function wrapObjectMethods(object: object): void {
+export function wrapObjectMethodsInPlace(object: object): void {
   for (const name of collectMethodNames(object)) {
     const original = findDataDescriptorValue(object, name)
     if (original === undefined || !isCallable(original)) continue
     if (vi.isMockFunction(original)) continue
-    const wrapped = vi.fn((...args: unknown[]) => original.apply(object, args))
+    const wrapped = wrapOnce(original)
     Object.defineProperty(object, name, {
       value: wrapped,
       writable: true,

@@ -1,10 +1,13 @@
 import { AsyncDisposableStack } from './asyncDisposableStack'
+import { createOverridesState } from './createOverridesState'
 import {
   isCallable,
   isWrappableObject,
-  wrapObjectMethods,
+  wrapObjectMethodsInPlace,
   wrapOnce,
 } from './helpers'
+import { initializeHookRegistry } from './registerSetupHook'
+import { runInSetupStore } from './setupStore'
 import type {
   AnyHarness,
   CombinedDeps,
@@ -36,73 +39,43 @@ function flattenHarnesses(
   return flattenedHarnesses
 }
 
-function wrapOverrideValues(overrides: Record<string, unknown>) {
-  const objectOverrides: Record<string, Record<string, unknown>> = {}
-  const otherOverrides: Record<string, unknown> = {}
-
-  for (const [key, value] of Object.entries(overrides)) {
-    if (isWrappableObject(value)) {
-      const copy: Record<string, unknown> = {}
-      for (const [name, member] of Object.entries(value)) {
-        copy[name] = isCallable(member) ? wrapOnce(member) : member
-      }
-      objectOverrides[key] = copy
-    } else {
-      otherOverrides[key] = isCallable(value) ? wrapOnce(value) : value
-    }
-  }
-
-  return { objectOverrides, otherOverrides }
-}
-
-function wrapResultProperties({
-  values,
-  objectOverrides,
-}: {
-  values: Record<string, unknown>
-  objectOverrides: Readonly<Record<string, Record<string, unknown>>>
-}): Record<string, unknown> {
-  const wrapped: Record<string, unknown> = {}
-
-  for (const [key, value] of Object.entries(values)) {
+const wrap = (values: Record<string, unknown>): Record<string, unknown> => {
+  const wrapped: Record<string, unknown> = { ...values }
+  for (const [key, value] of Object.entries(wrapped)) {
     if (isCallable(value)) {
       wrapped[key] = wrapOnce(value)
     } else if (isWrappableObject(value)) {
-      wrapObjectMethods(value)
-      const override = objectOverrides[key]
-      if (override !== undefined && value !== override) {
-        Object.assign(value, override)
-      }
-      wrapped[key] = value
-    } else if (objectOverrides[key] !== undefined) {
-      wrapped[key] = objectOverrides[key]
-    } else {
-      wrapped[key] = value
+      wrapObjectMethodsInPlace(value)
     }
   }
-
   return wrapped
 }
 
-function isAsyncDisposable(value: unknown): value is AsyncDisposable {
-  if (value === null || typeof value !== 'object') {
-    return false
+// like wrap, but never mutates the caller's objects: object overrides are
+// wrapped on a copy so frozen or reused override objects stay untouched
+const wrapOverrides = (
+  overrides: Record<string, unknown>
+): Record<string, unknown> => {
+  const wrapped: Record<string, unknown> = { ...overrides }
+  for (const [key, value] of Object.entries(wrapped)) {
+    if (isCallable(value)) {
+      wrapped[key] = wrapOnce(value)
+    } else if (isWrappableObject(value)) {
+      // it's ok to copy value because we never expect it to be an object instance
+      // overrides passed to the first harness always treated as partial override
+      // of some of the methods in the target object
+      const copy: Record<string, unknown> = { ...value }
+      wrapObjectMethodsInPlace(copy)
+      wrapped[key] = copy
+    }
   }
-
-  return (
-    Symbol.asyncDispose in value &&
-    typeof value[Symbol.asyncDispose] === 'function'
-  )
+  return wrapped
 }
 
 /**
- * Combines multiple harness functions into a single setup function.
+ * Use to compose multiple harnesses into a single harness.
  *
- * Harnesses run in order, once per function identity per setup call, including
- * nested combinations. Object overrides merge into produced instances;
- * other overrides always take priority. Disposal runs in reverse order.
- *
- * Keys must be unique across distinct harnesses.
+ * @see [Testing harness guide](../docs/testing-harness.md) for usage and examples.
  */
 export function combineHarnesses<const Harnesses extends AnyHarness[]>(
   ...harnesses: Harnesses
@@ -120,40 +93,47 @@ export function combineHarnesses<const Harnesses extends AnyHarness[]>(
 
   const flattenedHarnesses = flattenHarnesses(harnesses)
 
-  const setup = async (overrides: Overrides = {}): Promise<Result> => {
-    const stack = new AsyncDisposableStack()
+  const setup = async (overrides: Overrides = {}): Promise<Result> =>
+    runInSetupStore(async () => {
+      const stack = new AsyncDisposableStack()
 
-    const accumulated: Record<string, unknown> = {}
-    const { objectOverrides, otherOverrides } = wrapOverrideValues(overrides)
+      const registry = initializeHookRegistry()
+      const overridesState = createOverridesState(wrapOverrides(overrides))
+      const accumulated: Record<PropertyKey, unknown> = {}
 
-    for (const harness of flattenedHarnesses) {
-      const input = { ...objectOverrides, ...accumulated, ...otherOverrides }
-      // oxlint-disable typescript/consistent-type-assertions -- accumulated input and harness return are dynamically constructed
-      const result = (await harness(input as never)) as Record<string, unknown>
-      // oxlint-enable typescript/consistent-type-assertions
+      for (const harness of flattenedHarnesses) {
+        const input = overridesState.apply(wrap(accumulated))
+        registry.visit(input)
 
-      if (isAsyncDisposable(result)) {
-        const dispose = result[Symbol.asyncDispose].bind(result)
-        stack.defer(dispose)
+        // oxlint-disable typescript/consistent-type-assertions -- accumulated input and harness return are dynamically constructed
+        const { [Symbol.asyncDispose]: disposer, ...result } = (await harness(
+          input as never
+        )) as Record<PropertyKey, unknown>
+        // oxlint-enable typescript/consistent-type-assertions
+
+        if (isCallable(disposer)) {
+          stack.defer(disposer)
+        }
+
+        for (const [key, value] of Object.entries(input)) {
+          accumulated[key] = value
+        }
+        for (const key of Reflect.ownKeys(result)) {
+          accumulated[key] = result[key]
+        }
       }
 
-      Object.assign(
-        accumulated,
-        wrapResultProperties({ values: result, objectOverrides })
-      )
-    }
+      const finalResult = {
+        ...overridesState.apply(wrap(accumulated)),
+        async [Symbol.asyncDispose]() {
+          await stack[Symbol.asyncDispose]()
+        },
+      }
+      registry.visit(finalResult)
 
-    // oxlint-disable typescript/consistent-type-assertions -- merged result is dynamically constructed from accumulated harness outputs
-    return {
-      ...objectOverrides,
-      ...accumulated,
-      ...otherOverrides,
-      async [Symbol.asyncDispose]() {
-        await stack[Symbol.asyncDispose]()
-      },
-    } as unknown as Result
-    // oxlint-enable typescript/consistent-type-assertions
-  }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- merged result is dynamically constructed from accumulated harness outputs
+      return finalResult as unknown as Result
+    })
 
   return Object.assign(setup, { [combinedHarnesses]: flattenedHarnesses })
 }

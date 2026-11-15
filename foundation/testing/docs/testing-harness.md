@@ -74,7 +74,11 @@ await using harness = await setup()
 
 Each harness runs once per setup call, identified by its function reference, including shared dependencies inside nested combinations. Repeated references reuse accumulated results and register disposal only once. Separate setup calls run harnesses afresh.
 
+Each `await setup(...)` must create an independent local dependency tree. Create mutable dependency instances and mocks inside the setup invocation, not as module-level singletons.
+
 Result keys must be unique across distinct harnesses — no two different harnesses should return the same property name.
+
+The `[Symbol.asyncDispose]` callback returned by a harness must be receiver-free: capture dependencies in a closure rather than relying on `this` or binding it to an instance.
 
 Overrides are passed at call time:
 
@@ -114,6 +118,12 @@ await using harness = await setup({
 ```
 
 The harness for a factory is `{ ...deps, ...createX(deps) }`.
+
+#### Instance-only mocks
+
+Install mocks and spies only on instances returned by harnesses, never on prototypes. Do not use `vi.spyOn(SomeClass.prototype, ...)` or assign a `vi.fn` to a prototype. Prototype mocking is unsupported because it introduces shared state outside the setup's dependency tree.
+
+Inherited real methods remain supported. The harness installs their wrappers directly on the instance without modifying the prototype.
 
 ### `configureHarnesses(...setups)` / `configureHarnesses({ inferTypesFrom }, ...setups)`
 

@@ -2,26 +2,27 @@
   "name": "pi-review",
   "version": "0.1.0",
   "description": "Pi extension: code review via isolated reviewer subprocess",
-  "type": "module",
-  "pi": {
-    "extensions": [
-      "./index.ts"
-    ]
-  },
-  "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
-  },
   "keywords": [
     "pi-package",
     "pi-extension"
   ],
   "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "dedent": "1.7.2",
     "fast-glob": "^3.3.3",
     "yaml": "^2.9.0",
     "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "10.5.0",
+    "foundation": "workspace:*",
+    "typebox": "1.3.0",
+    "typescript": "7.0.2"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",
@@ -29,10 +30,9 @@
     "@earendil-works/pi-tui": "*",
     "typebox": "*"
   },
-  "devDependencies": {
-    "@faker-js/faker": "10.5.0",
-    "foundation": "workspace:*",
-    "typebox": "1.3.0",
-    "typescript": "^6.0.3"
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
   }
 }

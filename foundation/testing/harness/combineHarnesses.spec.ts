@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi, type Mock } from 'vitest'
 import { combineHarnesses } from './combineHarnesses'
 import { configureHarnesses } from './configureHarnesses'
 
@@ -55,6 +55,28 @@ it('passes mock-wrapped accumulated functions to subsequent harnesses', async ()
   expect(harness.loadUser).toHaveBeenCalledWith()
 })
 
+it('works with no overrides and no disposables', async () => {
+  const setupClock = async () => ({
+    getCurrentTime: () => new Date('2024-01-01T00:00:00.000Z'),
+  })
+
+  const setup = combineHarnesses(setupClock)
+  await using harness = await setup()
+
+  expect(harness.getCurrentTime()).toEqual(new Date('2024-01-01T00:00:00.000Z'))
+})
+
+it('accepts a sync harness', async () => {
+  const setupClock = () => ({
+    getCurrentTime: () => new Date('2024-01-01T00:00:00.000Z'),
+  })
+
+  const setup = combineHarnesses(setupClock)
+  await using harness = await setup()
+
+  expect(harness.getCurrentTime()).toEqual(new Date('2024-01-01T00:00:00.000Z'))
+})
+
 it('user override functions take priority over harness functions', async () => {
   const setupUser = async () => ({
     loadUser: async () => ({ id: 'original-user', name: 'Alice' }),
@@ -93,32 +115,30 @@ it('preserves primitive and deny-listed overrides in inputs and the final result
   const setup = combineHarnesses(setupValues, setupConsumer)
   await using harness = await setup(overrides)
 
-  expect(harness.readValues()).toEqual(overrides)
+  expect(harness.readValues()).toEqual(expect.objectContaining(overrides))
   expect(harness.label).toBe(overrides.label)
   expect(harness.items).toBe(overrides.items)
   expect(harness.createdAt).toBe(overrides.createdAt)
 })
 
-it('works with no overrides and no disposables', async () => {
-  const setupClock = async () => ({
-    getCurrentTime: () => new Date('2024-01-01T00:00:00.000Z'),
-  })
+it('replaces non-mergeable result values with object overrides', async () => {
+  const setupConfig = async (): Promise<{
+    config: false | { enabled: boolean }
+  }> => ({ config: false })
 
-  const setup = combineHarnesses(setupClock)
-  await using harness = await setup()
+  const setup = combineHarnesses(setupConfig)
+  await using harness = await setup({ config: { enabled: true } })
 
-  expect(harness.getCurrentTime()).toEqual(new Date('2024-01-01T00:00:00.000Z'))
+  expect(harness.config).toEqual({ enabled: true })
 })
 
-it('accepts a sync harness', async () => {
-  const setupClock = () => ({
-    getCurrentTime: () => new Date('2024-01-01T00:00:00.000Z'),
-  })
+it('keeps null result values when no object override exists', async () => {
+  const setupValue = async (): Promise<{ value: null }> => ({ value: null })
 
-  const setup = combineHarnesses(setupClock)
+  const setup = combineHarnesses(setupValue)
   await using harness = await setup()
 
-  expect(harness.getCurrentTime()).toEqual(new Date('2024-01-01T00:00:00.000Z'))
+  expect(harness.value).toBe(null)
 })
 
 it('runs a repeated harness once per setup call', async () => {
@@ -182,6 +202,32 @@ it('works with empty harness list', async () => {
   expect(harness).toEqual(expect.objectContaining({}))
 })
 
+it('preserves generic type parameters for function dependencies', async () => {
+  const setupRead = () => ({
+    read: <T>(params: { value: T }): T => params.value,
+  })
+  const setup = combineHarnesses(setupRead)
+  await using harness = await setup()
+
+  const functionNumber = harness.read({ value: 123 })
+  const functionString = harness.read<string>({ value: 'value' })
+
+  expectTypeOf(functionNumber).toEqualTypeOf<number>()
+  expectTypeOf(functionString).toEqualTypeOf<string>()
+  expect([functionNumber, functionString]).toEqual([123, 'value'])
+})
+
+it('preserves function dependency types when combining an already-combined harness', async () => {
+  const setupRead = () => ({
+    read: <T>(params: { value: T }): T => params.value,
+  })
+  const setup = combineHarnesses(setupRead)
+  await using first = await setup()
+  await using second = await combineHarnesses(setup)()
+
+  expectTypeOf<typeof second.read>().toEqualTypeOf<typeof first.read>()
+})
+
 describe('object dependencies', () => {
   it('wraps plain object methods with vi.fn and preserves identity', async () => {
     const setupStore = async () => ({
@@ -197,6 +243,54 @@ describe('object dependencies', () => {
     expect(vi.isMockFunction(harness.store.list)).toBe(true)
     expect(harness.store.list()).toEqual(['a'])
     expect(harness.store.list).toHaveBeenCalledWith()
+  })
+
+  it('types plain object methods as Mock with their original signatures', async () => {
+    const setupStore = () => ({
+      store: {
+        read: async (params: { id: string }) => params.id,
+      },
+    })
+    const setup = combineHarnesses(setupStore)
+    await using harness = await setup()
+
+    expectTypeOf(harness.store.read).toExtend<
+      Mock<(params: { id: string }) => Promise<string>>
+    >()
+  })
+
+  it('preserves generic type parameters for class instance methods', async () => {
+    class Store {
+      read<T>(params: { value: T }): T {
+        return params.value
+      }
+    }
+    const setupStore = () => ({ store: new Store() })
+    const setup = combineHarnesses(setupStore)
+    await using harness = await setup()
+
+    const methodNumber = harness.store.read({ value: 123 })
+    const methodString = harness.store.read<string>({ value: 'value' })
+
+    expectTypeOf(methodNumber).toEqualTypeOf<number>()
+    expectTypeOf(methodString).toEqualTypeOf<string>()
+    expect([methodNumber, methodString]).toEqual([123, 'value'])
+  })
+
+  it('preserves class instance method types when combining an already-combined harness', async () => {
+    class Store {
+      read<T>(params: { value: T }): T {
+        return params.value
+      }
+    }
+    const setupStore = () => ({ store: new Store() })
+    const setup = combineHarnesses(setupStore)
+    await using first = await setup()
+    await using second = await combineHarnesses(setup)()
+
+    expectTypeOf<typeof second.store.read>().toEqualTypeOf<
+      typeof first.store.read
+    >()
   })
 
   it('wraps class instance methods, including inherited ones, and preserves this, identity, and instanceof', async () => {
@@ -236,38 +330,6 @@ describe('object dependencies', () => {
     expect(counters.value()).toBe(2)
   })
 
-  it('does not wrap deny-listed values, accessors, or symbol keys', async () => {
-    const symbolKey = Symbol('symbolic')
-    const fetched: unknown[] = []
-    const object = {
-      created: new Date('2024-01-01T00:00:00.000Z'),
-      items: ['a'],
-      get size(): number {
-        return fetched.length
-      },
-      record(item: unknown): void {
-        fetched.push(item)
-      },
-      [symbolKey]: (): string => 'symbol',
-    }
-    const setupMixed = async () => ({ object })
-
-    const setup = combineHarnesses(setupMixed)
-    await using harness = await setup()
-
-    expect(harness.object.created).toEqual(new Date('2024-01-01T00:00:00.000Z'))
-    expect(harness.object.items).toEqual(['a'])
-    expect(vi.isMockFunction(harness.object.size)).toBe(false)
-    expect(harness.object.size).toBe(0)
-
-    harness.object.record('x')
-    expect(harness.object.size).toBe(1)
-
-    expect(vi.isMockFunction(object[symbolKey])).toBe(false)
-    // @ts-expect-error symbol keys are not wrapped, so no mock API exists
-    void harness.object[symbolKey].mock
-  })
-
   it('merges object dependency overrides in place, keeping sibling methods real on the same instance', async () => {
     const setupStore = async () => ({
       store: {
@@ -297,6 +359,37 @@ describe('object dependencies', () => {
     const direct = await setup()
     await using other = direct
     expect(other.consume().listed).toEqual(['original'])
+  })
+
+  it('preserves the target receiver when an object override calls a sibling method', async () => {
+    class Store {
+      #items = ['original']
+
+      list(): string[] {
+        return this.#items
+      }
+
+      read(): string[] {
+        return this.list()
+      }
+    }
+
+    const receivers: Store[] = []
+    const setupStore = () => ({ store: new Store() })
+    const setup = combineHarnesses(setupStore)
+    await using harness = await setup({
+      store: {
+        read: function (this: Store) {
+          receivers.push(this)
+          return this.list().map((item) => `override ${item}`)
+        },
+      },
+    })
+
+    const result = harness.store.read()
+
+    expect(receivers[0]).toBe(harness.store)
+    expect(result).toEqual(['override original'])
   })
 
   it('keeps object overrides available before production and shares the overridden instance afterwards', async () => {
@@ -341,25 +434,6 @@ describe('object dependencies', () => {
     expect(Object.keys(overrides.store)).toEqual(['list'])
   })
 
-  it('does not invoke accessors when wrapping object methods', async () => {
-    let getterCalls = 0
-    const setupState = async () => ({
-      state: {
-        get risky(): number {
-          getterCalls++
-          return 1
-        },
-        read: () => 2,
-      },
-    })
-
-    const setup = combineHarnesses(setupState)
-    await using harness = await setup()
-
-    expect(getterCalls).toBe(0)
-    expect(harness.state.read()).toBe(2)
-  })
-
   it('tracks override calls made through references captured during setup', async () => {
     type Events = { subscribe: (fn: () => void) => void }
     let capturedSubscribe: Events['subscribe'] | undefined
@@ -390,24 +464,55 @@ describe('object dependencies', () => {
     expect(overrideCalled).toBe(true)
     expect(harness.events.subscribe).toHaveBeenCalledTimes(1)
   })
-})
 
-it('replaces non-mergeable result values with object overrides', async () => {
-  const setupConfig = async (): Promise<{
-    config: false | { enabled: boolean }
-  }> => ({ config: false })
+  it('does not wrap deny-listed values, accessors, or symbol keys', async () => {
+    const symbolKey = Symbol('symbolic')
+    const fetched: unknown[] = []
+    const object = {
+      created: new Date('2024-01-01T00:00:00.000Z'),
+      items: ['a'],
+      get size(): number {
+        return fetched.length
+      },
+      record(item: unknown): void {
+        fetched.push(item)
+      },
+      [symbolKey]: (): string => 'symbol',
+    }
+    const setupMixed = async () => ({ object })
 
-  const setup = combineHarnesses(setupConfig)
-  await using harness = await setup({ config: { enabled: true } })
+    const setup = combineHarnesses(setupMixed)
+    await using harness = await setup()
 
-  expect(harness.config).toEqual({ enabled: true })
-})
+    expect(harness.object.created).toEqual(new Date('2024-01-01T00:00:00.000Z'))
+    expect(harness.object.items).toEqual(['a'])
+    expect(vi.isMockFunction(harness.object.size)).toBe(false)
+    expect(harness.object.size).toBe(0)
 
-it('keeps null result values when no object override exists', async () => {
-  const setupValue = async (): Promise<{ value: null }> => ({ value: null })
+    harness.object.record('x')
+    expect(harness.object.size).toBe(1)
 
-  const setup = combineHarnesses(setupValue)
-  await using harness = await setup()
+    expect(vi.isMockFunction(object[symbolKey])).toBe(false)
+    // @ts-expect-error symbol keys are not wrapped, so no mock API exists
+    void harness.object[symbolKey].mock
+  })
 
-  expect(harness.value).toBe(null)
+  it('does not invoke accessors when wrapping object methods', async () => {
+    let getterCalls = 0
+    const setupState = async () => ({
+      state: {
+        get risky(): number {
+          getterCalls++
+          return 1
+        },
+        read: () => 2,
+      },
+    })
+
+    const setup = combineHarnesses(setupState)
+    await using harness = await setup()
+
+    expect(getterCalls).toBe(0)
+    expect(harness.state.read()).toBe(2)
+  })
 })

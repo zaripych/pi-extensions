@@ -17,6 +17,14 @@ Before adding a unit test, check whether an integration test already exercises t
 
 Keep tests flat. Do not add a top-level `describe` that repeats information already conveyed by the file name. Use `describe` only when it adds new information about the tests it groups.
 
+## Supported usage
+
+Test realistic, idiomatic use through supported public interfaces. Respect the system's contracts: do not add side effects to an operation required to be pure or introduce singleton state into an independent object tree just to reproduce a bug.
+
+Do not bypass TypeScript with casts, reflection, or deliberately mistyped calls to test inputs the public types already exclude. Do not add runtime validation solely for those calls unless unsafe JavaScript usage is explicitly supported and documented.
+
+External trust boundaries still require runtime validation and tests because TypeScript cannot guarantee those inputs.
+
 ## Test data
 
 Fake factories create structurally valid test data, using `faker` for placeholder values and accepting overrides for values relevant to the test. Colocate domain fake factories with the module that owns the data in `<module>.fakes.ts`. Reuse existing factories rather than duplicating inline fixtures. Create test data in the block that uses it: data used to configure harness dependencies belongs in setup, while function parameters usually belong in the actions block. Explicitly supply any values whose particular contents matter to the behavior being checked. Assertions should use that test-owned data, not assume particular factory defaults.
@@ -94,6 +102,8 @@ it('sends email to the user', async () => {
 - Override any dependency at any depth via `setup({ ... })`.
 - `await using` ensures teardown runs automatically.
 - All returned functions are `Mock` — use `.mockImplementation()` when needed.
+
+Install mocks and spies only on instances returned by the harness, never on prototypes. See [Instance-only mocks](testing-harness.md#instance-only-mocks).
 
 ## Asynchronous tests
 
