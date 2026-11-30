@@ -58,9 +58,17 @@ function observeMockInContext(
   const registration = createRegistration({ mock })
   const freshMarker: ObservedProxyMarker = { context, registration }
   Reflect.set(mock, observedProxyMarker, freshMarker)
+  // util.inspect only honors the custom-inspect symbol as an own property,
+  // so it lives on the target mock; the proxy forwards the own-property
+  // lookup and reads the marker, which is mutated in place on re-registration.
+  Reflect.set(mock, customInspectSymbol, () =>
+    getMockDisplayName(freshMarker.registration)
+  )
   registration.proxy = createObservedProxy({ mock, marker: freshMarker })
   return registration.proxy
 }
+
+const customInspectSymbol = Symbol.for('nodejs.util.inspect.custom')
 
 /** @internal */
 export const observedProxyMarker = Symbol('observedProxy')
@@ -69,6 +77,12 @@ export const observedProxyMarker = Symbol('observedProxy')
 export function addMockLabel(proxy: Mock, label: string): void {
   const marker = readProxyMarker(proxy)
   marker?.registration.labels.add(label)
+}
+
+/** @internal */
+export function getMockDisplayName(registration: MockRegistration): string {
+  const label = [...registration.labels][0]
+  return label ?? registration.underlying.getMockName()
 }
 
 type ObservedProxyMarker = {
@@ -142,16 +156,14 @@ function createObservedProxy<T extends Mock>(params: {
   const proxy: T = new Proxy(mock, {
     apply(target, thisArg, argsArray) {
       const { context, registration } = marker
-      const sequence = context.nextSequence()
       registration.numberOfCalls += 1
       const args: unknown[] = Array.from(argsArray)
-      const call: MockObservation = {
+      const call: Omit<MockObservation, 'eventId'> = {
         kind: 'call',
         mock: proxy,
         registration,
-        callId: context.nextCallId(),
-        sequence,
-        callSequence: sequence,
+        callEventId: context.history.length,
+        callOrdinal: registration.numberOfCalls,
         args,
         result: undefined,
         error: undefined,
@@ -162,13 +174,12 @@ function createObservedProxy<T extends Mock>(params: {
 
       const publishOutcome = (kind: 'result' | 'error', value: unknown) => {
         if (kind === 'result') registration.numberOfReturns += 1
-        const outcome: MockObservation = {
+        const outcome: Omit<MockObservation, 'eventId'> = {
           kind,
           mock: proxy,
           registration,
-          callId: call.callId,
-          sequence: context.nextSequence(),
-          callSequence: sequence,
+          callEventId: call.callEventId,
+          callOrdinal: call.callOrdinal,
           args,
           result: kind === 'result' ? value : undefined,
           error: kind === 'error' ? value : undefined,

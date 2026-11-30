@@ -27,9 +27,12 @@ export type MockObservation = {
   readonly kind: MockObservationKind
   readonly mock: Mock
   readonly registration: MockRegistration
-  readonly callId: number
-  readonly sequence: number
-  readonly callSequence: number
+  /** Zero-based index in this context's history, assigned before notification. */
+  readonly eventId: number
+  /** The originating call's eventId, shared by the call and its outcome. */
+  readonly callEventId: number
+  /** One-based invocation number for this registration, copied to its outcome. */
+  readonly callOrdinal: number
   readonly args: readonly unknown[]
   readonly result: unknown
   readonly error: unknown
@@ -40,12 +43,17 @@ export type MockObservation = {
 
 export type OperationScope = {
   readonly signal: AbortSignal
-  readonly startSequence: number
+  readonly startEventId: number
   closed: boolean
 }
 
-type ObservationWaiter = {
-  describe: () => string
+export type ObservationWaiter = {
+  waitingFor: {
+    selectorKind: MockObservationKind
+    displayName: string
+    selector: (observation: never, wait: never) => unknown
+  }
+  describe?: () => string
   cancel: (reason: unknown) => void
 }
 
@@ -61,10 +69,7 @@ export type ObservationContext = {
   readonly waitForMocksTimeoutMs: () => number
   readonly operationTimeoutMs: () => number
   readonly disposed: boolean
-  currentSequence: () => number
-  nextSequence: () => number
-  nextCallId: () => number
-  publish: (observation: MockObservation) => void
+  publish: (observation: Omit<MockObservation, 'eventId'>) => void
   registerWaiter: (waiter: ObservationWaiter) => Disposable
   registerOperation: (operation: ObservationOperation) => Disposable
   [Symbol.asyncDispose]: () => Promise<void>
@@ -135,8 +140,6 @@ export function createObservationContext(
   const history: MockObservation[] = []
   const waiters = new Set<ObservationWaiter>()
   const operations = new Set<ObservationOperation>()
-  let sequenceCount = 0
-  let callIdCount = 0
   let disposed = false
 
   const context: ObservationContext = {
@@ -150,19 +153,11 @@ export function createObservationContext(
     get disposed() {
       return disposed
     },
-    currentSequence: () => sequenceCount,
-    nextSequence: () => {
-      sequenceCount += 1
-      return sequenceCount
-    },
-    nextCallId: () => {
-      callIdCount += 1
-      return callIdCount
-    },
     publish: (observation) => {
       if (disposed) return
-      history.push(observation)
-      emitter.emit('observation', observation)
+      const event: MockObservation = { ...observation, eventId: history.length }
+      history.push(event)
+      emitter.emit('observation', event)
     },
     registerWaiter: (waiter) => {
       waiters.add(waiter)

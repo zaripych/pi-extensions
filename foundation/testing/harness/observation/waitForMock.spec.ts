@@ -4,6 +4,7 @@ import { expect, expectTypeOf, it, vi } from 'vitest'
 import { createObservationContext } from './createObservationContext'
 import { observeMock } from './observeMock'
 import { waitForMock } from './waitForMock'
+import type { WaitForMockParams } from './waitForMock'
 
 it('returns truthy selector values unchanged', async () => {
   await using context = createObservationContext()
@@ -143,18 +144,22 @@ it('reports non-scoped call and return counts for result observations', async ()
     { context }
   )
 
+  type ResultObservation = Parameters<
+    NonNullable<WaitForMockParams<typeof mock, unknown>['result']>
+  >[0]
+  const result = vi.fn(
+    (observation: ResultObservation) =>
+      observation.result === 'during' && observation
+  )
+
   mock('before')
   mock('during')
-  const unscoped = await waitForMock({
-    context,
-    mock,
-    result: (observation) => observation.result === 'during' && observation,
-  })
+  await waitForMock({ context, mock, result })
 
-  expect(unscoped).toMatchObject({
-    numberOfCalls: 2,
-    numberOfReturns: 2,
-  })
+  expect(result.mock.calls.map(([observation]) => observation)).toMatchObject([
+    { result: 'before', numberOfCalls: 1, numberOfReturns: 1 },
+    { result: 'during', numberOfCalls: 2, numberOfReturns: 2 },
+  ])
 })
 
 it('reports prior successful completions in numberOfReturns for each call observation', async () => {
@@ -164,22 +169,29 @@ it('reports prior successful completions in numberOfReturns for each call observ
     { context }
   )
 
+  type CallObservation = Parameters<
+    NonNullable<WaitForMockParams<typeof proxy, unknown>['call']>
+  >[0]
+  const call = vi.fn(
+    (observation: CallObservation) =>
+      observation.numberOfReturns >= 2 && observation
+  )
+
   proxy.mockRejectedValueOnce(new Error('failed invocation'))
 
   await proxy('failed').catch(() => undefined)
   await proxy('first')
   await proxy('second')
-  const wait = waitForMock({
-    context,
-    mock: proxy,
-    call: (observation) => observation.numberOfReturns >= 2 && observation,
-  })
+  const wait = waitForMock({ context, mock: proxy, call })
   await proxy('third')
+  await wait
 
-  expect(await wait).toMatchObject({
-    args: ['third'],
-    numberOfReturns: 2,
-  })
+  expect(call.mock.calls.map(([observation]) => observation)).toMatchObject([
+    { args: ['failed'], numberOfCalls: 1, numberOfReturns: 0 },
+    { args: ['first'], numberOfCalls: 2, numberOfReturns: 0 },
+    { args: ['second'], numberOfCalls: 3, numberOfReturns: 1 },
+    { args: ['third'], numberOfCalls: 4, numberOfReturns: 2 },
+  ])
 })
 
 it('resolves identical concurrent waits from the same observation', async () => {
@@ -541,10 +553,13 @@ it('omits cancelled waits from later timeout diagnostics', async () => {
   assert(callWaitFailure instanceof Error)
   expect(resultWaitFailure).toBe(reason)
   expect(callWaitFailure.message).toMatchInlineSnapshot(`
-    "Timed out after 1ms waiting for call to the mock under wait.
+    "Timed out after 1ms waiting for call to vi.fn().
 
     Pending waits:
-      waiting for call to a mock
+      waiting for call to vi.fn()
+        () => {
+          return false
+        }
     Observed timeline:
       (no observations)"
   `)
@@ -575,12 +590,15 @@ it('omits timed-out waits from later timeout diagnostics', async () => {
 
   assert(resultWaitFailure instanceof Error)
   assert(callWaitFailure instanceof Error)
-  expect(resultWaitFailure.message).toContain('waiting for result of a mock')
+  expect(resultWaitFailure.message).toContain('waiting for result of vi.fn()')
   expect(callWaitFailure.message).toMatchInlineSnapshot(`
-    "Timed out after 1ms waiting for call to the mock under wait.
+    "Timed out after 1ms waiting for call to vi.fn().
 
     Pending waits:
-      waiting for call to a mock
+      waiting for call to vi.fn()
+        () => {
+          return false
+        }
     Observed timeline:
       (no observations)"
   `)
@@ -605,16 +623,19 @@ it('lists pending waits and the recent timeline in timeout diagnostics', async (
   assert(failure instanceof Error)
 
   expect(failure.message).toMatchInlineSnapshot(`
-    "Timed out after 1ms waiting for call to the mock under wait.
+    "Timed out after 1ms waiting for call to vi.fn().
 
     Pending waits:
-      waiting for call to a mock
+      waiting for call to vi.fn()
+        () => {
+          return false
+        }
     Observed timeline (last 5 of 14):
-      #10 vi.fn() call #5() → undefined
-      #11 vi.fn() call #6() — pending
-      #12 vi.fn() call #6() → undefined
-      #13 vi.fn() call #7() — pending
-      #14 vi.fn() call #7() → undefined"
+      #9 vi.fn() call [5/7]() → undefined
+      #10 vi.fn() call [6/7]() — pending
+      #11 vi.fn() call [6/7]() → undefined
+      #12 vi.fn() call [7/7]() — pending
+      #13 vi.fn() call [7/7]() → undefined"
   `)
 })
 
@@ -653,4 +674,36 @@ it('rejects an observation Proxy from a different context', async () => {
   await expect(
     waitForMock({ context, mock: foreign, call: () => true })
   ).rejects.toThrow(/different observation context/)
+})
+
+it('preserves invocation ordinals for overlapping async calls in timeout diagnostics', async () => {
+  await using context = createObservationContext()
+  const proxy = observeMock(
+    vi.fn(async (value: string) => value),
+    { context }
+  )
+
+  await Promise.all([proxy('first'), proxy('second')])
+
+  await expect(
+    waitForMock({
+      context,
+      mock: proxy,
+      call: () => false,
+      timeoutMs: 1,
+    })
+  ).rejects.toThrowErrorMatchingInlineSnapshot(`
+    [AbortError: Timed out after 1ms waiting for call to vi.fn().
+
+    Pending waits:
+      waiting for call to vi.fn()
+        () => {
+          return false
+        }
+    Observed timeline:
+      #0 vi.fn() call [1/2]('first') — pending
+      #1 vi.fn() call [2/2]('second') — pending
+      #2 vi.fn() call [1/2]('first') → 'first'
+      #3 vi.fn() call [2/2]('second') → 'second']
+  `)
 })

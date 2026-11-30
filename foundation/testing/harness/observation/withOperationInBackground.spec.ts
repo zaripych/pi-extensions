@@ -57,7 +57,8 @@ it('correlates the result with its call inside the operation', async () => {
         context,
         mock,
         result: (observation) =>
-          observation.callId === callObservation.callId && observation,
+          observation.callEventId === callObservation.callEventId &&
+          observation,
       })
       return resultObservation.result
     },
@@ -211,12 +212,15 @@ it('attaches observation diagnostics to the operation timeout error', async () =
     "Operation timed out after 1ms.
 
     Pending waits:
-      waiting for call to a mock
+      waiting for call to vi.fn()
+        () => {
+          return false
+        }
     Observed timeline:
-      #1 vi.fn() call #1('first') — pending
-      #2 vi.fn() call #1('first') → 'first'
-      #3 vi.fn() call #2('second') — pending
-      #4 vi.fn() call #2('second') → 'second'"
+      #0 vi.fn() call [1/2]('first') — pending
+      #1 vi.fn() call [1/2]('first') → 'first'
+      #2 vi.fn() call [2/2]('second') — pending
+      #3 vi.fn() call [2/2]('second') → 'second'"
   `)
 })
 
@@ -243,8 +247,14 @@ it('preserves both pending waits in operation timeout diagnostics after waiter c
     "Operation timed out after 1ms.
 
     Pending waits:
-      waiting for call to a mock
-      waiting for result of a mock
+      waiting for call to vi.fn()
+        () => {
+          return false
+        }
+      waiting for result of vi.fn()
+        () => {
+          return false
+        }
     Observed timeline:
       (no observations)"
   `)
@@ -268,7 +278,6 @@ it('rejects outstanding waits when the operation rejects', async () => {
         signal,
         wait: waitForMock({ context, mock: proxy, call: () => false }),
       }
-      return interactionResult
     },
   })
 
@@ -280,7 +289,36 @@ it('rejects outstanding waits when the operation rejects', async () => {
   await expect(wait).rejects.toBe(failure)
 })
 
-it('handles operation rejection when the interaction throws synchronously', async () => {
+it('rejects outstanding waits when the interaction rejects', async () => {
+  await using context = createObservationContext()
+  const proxy = observeMock(vi.fn(), { context })
+  const failure = new Error('interaction failed')
+  let operationResult:
+    | { signal: AbortSignal; wait: Promise<unknown> }
+    | undefined
+
+  const promise = withOperationInBackground({
+    context,
+    operation: ({ signal }) => {
+      operationResult = {
+        signal,
+        wait: waitForMock({ context, mock: proxy, call: () => false }),
+      }
+    },
+    interaction: async () => {
+      throw failure
+    },
+  })
+
+  await expect(promise).rejects.toBe(failure)
+  assert(operationResult !== undefined)
+  const { signal, wait } = operationResult
+  expect(signal.aborted).toBe(true)
+  expect(signal.reason).toBe(failure)
+  await expect(wait).rejects.toBe(failure)
+})
+
+it('handles operation rejection when the interaction throws', async () => {
   await using context = createObservationContext()
   const operationFailure = new Error('operation failed')
   const interactionFailure = new Error('interaction failed')
@@ -296,28 +334,6 @@ it('handles operation rejection when the interaction throws synchronously', asyn
   })
 
   await expect(promise).rejects.toBe(interactionFailure)
-})
-
-it('rejects outstanding waits when the interaction rejects', async () => {
-  await using context = createObservationContext()
-  const proxy = observeMock(vi.fn(), { context })
-  const failure = new Error('interaction failed')
-  let wait: Promise<unknown> | undefined
-
-  const promise = withOperationInBackground({
-    context,
-    operation: () => {
-      wait = waitForMock({ context, mock: proxy, call: () => false })
-      return wait
-    },
-    interaction: async () => {
-      throw failure
-    },
-  })
-
-  await expect(promise).rejects.toBe(failure)
-  assert(wait !== undefined)
-  await expect(wait).rejects.toBe(failure)
 })
 
 it('aborts waits still pending when the operation and interaction finished', async () => {

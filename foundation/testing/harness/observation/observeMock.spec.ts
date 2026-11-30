@@ -142,10 +142,16 @@ it('matches only calls made after the previous observation context was disposed'
   })
 
   expect(call).toMatchObject({
+    eventId: 0,
+    callEventId: 0,
+    callOrdinal: 1,
     args: ['after disposal'],
     numberOfCalls: 1,
   })
   expect(result).toMatchObject({
+    eventId: 1,
+    callEventId: 0,
+    callOrdinal: 1,
     args: ['after disposal'],
     result: 'after disposal',
     numberOfCalls: 1,

@@ -9,14 +9,18 @@ import type {
   OperationScope,
 } from './createObservationContext'
 import { validateTimeoutMs } from './createObservationContext'
-import { readProxyMarker } from './observeMock'
-import { attachObservationDiagnostics } from './formatObservationDiagnostics'
+import { getMockDisplayName, readProxyMarker } from './observeMock'
+import {
+  attachObservationDiagnostics,
+  selectorPhrases,
+} from './formatObservationDiagnostics'
 
 type MockedArgs<M> = M extends (...args: infer A) => unknown ? A : unknown[]
 
 type ObservationAttributes<M> = {
-  callId: number
-  sequence: number
+  eventId: number
+  callEventId: number
+  callOrdinal: number
   args: MockedArgs<M>
   numberOfCalls: number
   numberOfReturns: number
@@ -93,7 +97,9 @@ export async function waitForMock<M extends Mock, R>(
       'The observation context is disposed; start a new harness setup or create a new context.'
     )
   }
-  const labels = validateAndGetMockLabels(params.mock, context)
+  const displayName = getMockDisplayName(
+    validateAndGetMockRegistration(params.mock, context)
+  )
   if (params.signal !== undefined && !(params.signal instanceof AbortSignal)) {
     throw new Error('waitForMock signal must be an AbortSignal.')
   }
@@ -113,7 +119,11 @@ export async function waitForMock<M extends Mock, R>(
     timeoutMs: params.timeoutMs,
     getTimeoutMs: context.waitForMocksTimeoutMs,
     createTimeoutError: (timeoutMs) =>
-      createTimeoutError({ selectorKind: selector.kind, labels, timeoutMs }),
+      createTimeoutError({
+        selectorKind: selector.kind,
+        displayName,
+        timeoutMs,
+      }),
   })
   using _deadlineTimer = deadlineTimer
 
@@ -136,11 +146,14 @@ export async function waitForMock<M extends Mock, R>(
   let numberOfCalls = 0
   let numberOfReturns = 0
 
+  // ponytail: keep unmatched waits visible in diagnostics until they settle;
+  // the list is useful even if a wait has timed out and is formatting its error.
   using _unregisterWaiter = context.registerWaiter({
-    describe: () =>
-      `waiting for ${selectorPhrases[selector.kind]} ${
-        labels.length > 0 ? labels.join(' | ') : 'a mock'
-      }`,
+    waitingFor: {
+      selectorKind: selector.kind,
+      displayName,
+      selector: selector.run,
+    },
     cancel: (reason) => owned.abort(reason),
   })
   try {
@@ -154,10 +167,7 @@ export async function waitForMock<M extends Mock, R>(
 
       if (observation.mock !== params.mock) continue
 
-      if (
-        scope !== undefined &&
-        observation.callSequence <= scope.startSequence
-      ) {
+      if (scope !== undefined && observation.callEventId < scope.startEventId) {
         continue
       }
 
@@ -188,7 +198,12 @@ export async function waitForMock<M extends Mock, R>(
     }
   } catch (error) {
     if (waitSignal.aborted) {
-      throw attachObservationDiagnostics({ error: waitSignal.reason, context })
+      // ponytail: scoped waits share the operation deadline by default. With an
+      // explicit wait deadline, formatting may let the operation deadline win.
+      throw await attachObservationDiagnostics({
+        error: waitSignal.reason,
+        context,
+      })
     }
     throw error
   }
@@ -262,27 +277,22 @@ function createWaitSignal(params: {
   return { waitSignal: AbortSignal.any(signals), deadlineTimer }
 }
 
-const selectorPhrases: Record<MockObservationKind, string> = {
-  call: 'call to',
-  result: 'result of',
-  error: 'error from',
-}
-
 function createTimeoutError(params: {
   selectorKind: MockObservationKind
-  labels: string[]
+  displayName: string
   timeoutMs: number
 }) {
-  const label =
-    params.labels.length > 0 ? params.labels.join(' | ') : 'the mock under wait'
   const error = new Error(
-    `Timed out after ${params.timeoutMs}ms waiting for ${selectorPhrases[params.selectorKind]} ${label}.`
+    `Timed out after ${params.timeoutMs}ms waiting for ${selectorPhrases[params.selectorKind]} ${params.displayName}.`
   )
   error.name = 'AbortError'
   return error
 }
 
-function validateAndGetMockLabels(mock: unknown, context: ObservationContext) {
+function validateAndGetMockRegistration(
+  mock: unknown,
+  context: ObservationContext
+) {
   const marker = readProxyMarker(mock)
   if (marker === undefined || mock !== marker.registration.proxy) {
     throw new Error(
@@ -294,7 +304,7 @@ function validateAndGetMockLabels(mock: unknown, context: ObservationContext) {
       'waitForMock received an observation Proxy from a different observation context. Use a mock observed by the bound context.'
     )
   }
-  return [...marker.registration.labels]
+  return marker.registration
 }
 
 function getSelector<M extends Mock, R>(params: WaitForMockParams<M, R>) {

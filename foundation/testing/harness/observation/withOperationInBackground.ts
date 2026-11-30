@@ -54,34 +54,29 @@ export async function withOperationInBackground<Interaction>(params: {
   const controller = new AbortController()
   const scope: OperationScope = {
     signal: controller.signal,
-    startSequence: context.currentSequence(),
+    startEventId: context.history.length,
     closed: false,
   }
   using _unregisterOperation = context.registerOperation({
     cancel: (reason) => controller.abort(reason),
   })
 
-  let failureReason: unknown
   using _closeScope = {
     [Symbol.dispose]: () => {
       scope.closed = true
-      controller.abort(
-        failureReason ??
+      if (!controller.signal.aborted) {
+        controller.abort(
           new Error(
             'The operation and interaction finished while waits were still pending; outstanding waits were cancelled.'
           )
-      )
+        )
+      }
     },
   }
 
   try {
     using _timer = setTimeout(() => {
-      controller.abort(
-        attachObservationDiagnostics({
-          error: createOperationTimeoutError({ timeoutMs }),
-          context,
-        })
-      )
+      controller.abort(createOperationTimeoutError({ timeoutMs }))
     }, timeoutMs)
 
     const timeoutWatch: Promise<never> = once(controller.signal, 'abort').then(
@@ -117,8 +112,13 @@ export async function withOperationInBackground<Interaction>(params: {
     ])
     return interactionResult
   } catch (error) {
-    const failure = attachObservationDiagnostics({ error, context })
-    failureReason = failure
+    // interaction or operation has thrown an error, abort
+    if (!controller.signal.aborted) {
+      controller.abort(error)
+    }
+    // ponytail: the timeline shows recent observations, not just those before
+    // cancellation. Mock calls made by abort listeners can appear in it.
+    const failure = await attachObservationDiagnostics({ error, context })
     throw failure
   }
 }
