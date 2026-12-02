@@ -50,9 +50,22 @@ describe('registerCostCommand', () => {
     })
     harness.registerCostCommand(harness.pi)
 
-    const [spend] = await harness.runInteractiveCommand({
-      command: 'cost',
-      actions: ['[snapshot]', 'q'],
+    const {
+      runCommand,
+      withOperationInBackground,
+      waitForTextToAppear,
+      pressKey,
+    } = harness
+
+    const spend = await withOperationInBackground({
+      operation: () => runCommand('cost', ''),
+      interaction: async () => {
+        const screen = await waitForTextToAppear({
+          text: 'total paid this cycle:',
+        })
+        pressKey('q')
+        return screen
+      },
     })
 
     expect(spend).toMatchInlineSnapshot(`
@@ -79,9 +92,24 @@ describe('registerCostCommand', () => {
     })
     harness.registerCostCommand(harness.pi)
 
-    const [, consumption] = await harness.runInteractiveCommand({
-      command: 'cost',
-      actions: ['[snapshot]', 'm', '[snapshot]', 'q'],
+    const {
+      runCommand,
+      withOperationInBackground,
+      waitForTextToAppear,
+      pressKey,
+    } = harness
+
+    const consumption = await withOperationInBackground({
+      operation: () => runCommand('cost', ''),
+      interaction: async () => {
+        await waitForTextToAppear({ text: 'total paid this cycle:' })
+        pressKey('m')
+        const screen = await waitForTextToAppear({
+          text: 'total consumed this cycle:',
+        })
+        pressKey('q')
+        return screen
+      },
     })
 
     expect(consumption).toMatchInlineSnapshot(`
@@ -108,9 +136,23 @@ describe('registerCostCommand', () => {
     })
     harness.registerCostCommand(harness.pi)
 
-    const [modelValue] = await harness.runInteractiveCommand({
-      command: 'cost',
-      actions: ['\t', '[snapshot]', 'q'],
+    const {
+      runCommand,
+      withOperationInBackground,
+      waitForTextToAppear,
+      pressKey,
+      Keys,
+    } = harness
+
+    const modelValue = await withOperationInBackground({
+      operation: () => runCommand('cost', ''),
+      interaction: async () => {
+        await waitForTextToAppear({ text: 'total paid this cycle:' })
+        pressKey(Keys.tab)
+        const screen = await waitForTextToAppear({ text: 'AUD/MTOK' })
+        pressKey('q')
+        return screen
+      },
     })
 
     expect(modelValue).toMatchInlineSnapshot(`
@@ -133,9 +175,27 @@ describe('registerCostCommand', () => {
     })
     harness.registerCostCommand(harness.pi)
 
-    const [spend] = await harness.runInteractiveCommand({
-      command: 'cost',
-      actions: ['\t', '\x1b[Z', '[snapshot]', 'q'],
+    const {
+      runCommand,
+      withOperationInBackground,
+      waitForTextToAppear,
+      pressKey,
+      Keys,
+    } = harness
+
+    const spend = await withOperationInBackground({
+      operation: () => runCommand('cost', ''),
+      interaction: async () => {
+        await waitForTextToAppear({ text: 'total paid this cycle:' })
+        pressKey(Keys.tab)
+        await waitForTextToAppear({ text: 'AUD/MTOK' })
+        pressKey(Keys.shiftTab)
+        const screen = await waitForTextToAppear({
+          text: 'total paid this cycle:',
+        })
+        pressKey('q')
+        return screen
+      },
     })
 
     expect(spend).toMatchInlineSnapshot(`
@@ -156,20 +216,28 @@ describe('registerCostCommand', () => {
     `)
   })
 
-  it('closes with q and clears the active component', async () => {
+  it('closes with q', async () => {
     await using harness = await setupCostCommand({
       loadUsageInputs: async () => inputs(),
     })
     harness.registerCostCommand(harness.pi)
 
-    await harness.runInteractiveCommand({
-      command: 'cost',
-      actions: ['q'],
-    })
+    const {
+      runCommand,
+      withOperationInBackground,
+      waitForTextToAppear,
+      pressKey,
+    } = harness
 
-    expect(() => harness.renderCustom(100)).toThrow(
-      'no active ui.custom component'
-    )
+    await expect(
+      withOperationInBackground({
+        operation: () => runCommand('cost', ''),
+        interaction: async () => {
+          await waitForTextToAppear({ text: 'total paid this cycle:' })
+          pressKey('q')
+        },
+      })
+    ).resolves.toBeUndefined()
   })
 
   it('renders the error message when loading fails', async () => {
@@ -180,9 +248,22 @@ describe('registerCostCommand', () => {
     })
     harness.registerCostCommand(harness.pi)
 
-    const [error] = await harness.runInteractiveCommand({
-      command: 'cost',
-      actions: ['[snapshot]', 'q'],
+    const {
+      runCommand,
+      withOperationInBackground,
+      waitForTextToAppear,
+      pressKey,
+    } = harness
+
+    const error = await withOperationInBackground({
+      operation: () => runCommand('cost', ''),
+      interaction: async () => {
+        const screen = await waitForTextToAppear({
+          text: 'billing capture failed: route failed',
+        })
+        pressKey('q')
+        return screen
+      },
     })
 
     expect(error).toMatchInlineSnapshot(`

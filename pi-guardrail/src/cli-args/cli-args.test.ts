@@ -14,16 +14,14 @@ const setup = combineHarnesses(setupPiHarness, setupRegisterGuardrail)
 describe('cli-args end to end', () => {
   it('advertises --guardrail to pi so the user can pass it on the command line', async () => {
     await using harness = await setup()
-    const { pi, registerGuardrail, registeredFlags } = harness
+    const { pi, registerGuardrail } = harness
 
     await registerGuardrail({ pi })
 
-    expect(registeredFlags).toEqual([
-      {
-        name: 'guardrail',
-        options: expect.objectContaining({ type: 'string' }),
-      },
-    ])
+    expect(pi.registerFlag).toHaveBeenCalledWith(
+      'guardrail',
+      expect.objectContaining({ type: 'string' })
+    )
   })
 
   it('allows model tool calls under --guardrail off even when the config cannot be read', async () => {

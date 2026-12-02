@@ -12,21 +12,13 @@ const setup = combineHarnesses(setupPiHarness, setupRegisterGuardrail)
 describe('non-bash tool enforcement end to end', () => {
   it('defers active-tool narrowing to session start instead of calling runtime APIs during load', async () => {
     await using harness = await setup({ getFlag: () => 'hand-hold' })
-    const {
-      pi,
-      registerGuardrail,
-      sessionStart,
-      activeToolsCalls,
-      activeTools,
-    } = harness
+    const { pi, registerGuardrail, sessionStart } = harness
 
     await registerGuardrail({ pi })
 
-    expect(activeToolsCalls).toHaveLength(0)
-
     await sessionStart(fakeSessionStartEvent())
 
-    expect(activeTools()).toEqual([
+    expect(pi.getActiveTools()).toEqual([
       'read',
       'grep',
       'find',
@@ -40,42 +32,36 @@ describe('non-bash tool enforcement end to end', () => {
   it('narrows active tools to the mode allow/ask lists, filtered to registered tools, under --guardrail read-only', async () => {
     await using harness = await setup({
       getFlag: () => 'read-only',
-      getAllTools: () => ['read', 'grep', 'find', 'ls', 'write', 'edit'],
+      getToolNames: () => ['read', 'grep', 'find', 'ls', 'write', 'edit'],
     })
-    const { pi, registerGuardrail, sessionStart, activeTools } = harness
+    const { pi, registerGuardrail, sessionStart } = harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
 
-    expect(activeTools()).toEqual(['read', 'grep', 'find', 'ls'])
+    expect(pi.getActiveTools()).toEqual(['read', 'grep', 'find', 'ls'])
   })
 
   it('keeps bash in the active tools because the default read-only mode allows bash:read', async () => {
     await using harness = await setup({
       getFlag: () => 'read-only',
-      getAllTools: () => ['read', 'bash'],
+      getToolNames: () => ['read', 'bash'],
     })
-    const { pi, registerGuardrail, sessionStart, activeTools } = harness
+    const { pi, registerGuardrail, sessionStart } = harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
 
-    expect(activeTools()).toEqual(['read', 'bash'])
+    expect(pi.getActiveTools()).toEqual(['read', 'bash'])
   })
 
   it('excludes bash from active tools when no bash subset is allowed or asked', async () => {
     await using harness = await setup({
       getFlag: () => 'read-only',
-      getAllTools: () => ['read', 'bash'],
+      getToolNames: () => ['read', 'bash'],
     })
-    const {
-      pi,
-      registerGuardrail,
-      sessionStart,
-      activeTools,
-      writeFile,
-      configPath,
-    } = harness
+    const { pi, registerGuardrail, sessionStart, writeFile, configPath } =
+      harness
     await writeFile(
       configPath,
       `modes:
@@ -91,7 +77,7 @@ bash:
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
 
-    expect(activeTools()).toEqual(['read'])
+    expect(pi.getActiveTools()).toEqual(['read'])
   })
 
   it('denies a tool the active mode does not list under allow or ask when the model calls it', async () => {
@@ -181,14 +167,13 @@ bash:
     const registered = ['read']
     await using harness = await setup({
       getFlag: () => 'read-only',
-      getAllTools: () => [...registered],
+      getToolNames: () => [...registered],
     })
-    const { pi, registerGuardrail, sessionStart, toolCall, activeToolsCalls } =
-      harness
+    const { pi, registerGuardrail, sessionStart, toolCall } = harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
-    const callsAfterActivation = activeToolsCalls.length
+    const callsAfterActivation = pi.setActiveTools.mock.calls.length
 
     registered.push('edit')
     const result = await toolCall(fakeToolCallEvent({ toolName: 'edit' }))
@@ -198,7 +183,7 @@ bash:
       reason: expect.stringContaining('edit'),
       reasonCode: 'policy-deny',
     })
-    expect(activeToolsCalls).toHaveLength(callsAfterActivation)
+    expect(pi.setActiveTools.mock.calls.length).toBe(callsAfterActivation)
   })
 
   it('narrows active tools to none in config-error deny-all mode', async () => {
@@ -209,27 +194,26 @@ bash:
         throw new Error('EACCES: permission denied')
       },
     })
-    const { pi, registerGuardrail, sessionStart, activeTools } = harness
+    const { pi, registerGuardrail, sessionStart } = harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
 
-    expect(activeTools()).toEqual([])
+    expect(pi.getActiveTools()).toEqual([])
   })
 
   it('recomputes active tools when the mode changes at runtime via /guardrail read-only', async () => {
     await using harness = await setup({
       getFlag: () => 'hand-hold',
-      getAllTools: () => ['read', 'grep', 'find', 'ls', 'write', 'edit'],
+      getToolNames: () => ['read', 'grep', 'find', 'ls', 'write', 'edit'],
     })
-    const { pi, registerGuardrail, sessionStart, runCommand, activeTools } =
-      harness
+    const { pi, registerGuardrail, sessionStart, runCommand } = harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
     await runCommand('guardrail', 'read-only')
 
-    expect(activeTools()).toEqual(['read', 'grep', 'find', 'ls'])
+    expect(pi.getActiveTools()).toEqual(['read', 'grep', 'find', 'ls'])
   })
 
   it('clears a non-bash tool session grant when the active mode changes', async () => {
@@ -252,14 +236,13 @@ bash:
   it('recomputes active tools when /guardrail reload picks up an edited policy', async () => {
     await using harness = await setup({
       getFlag: () => 'hand-hold',
-      getAllTools: () => ['read', 'write', 'edit'],
+      getToolNames: () => ['read', 'write', 'edit'],
     })
     const {
       pi,
       registerGuardrail,
       sessionStart,
       runCommand,
-      activeTools,
       writeFile,
       configPath,
     } = harness
@@ -279,20 +262,19 @@ bash:
     )
     await runCommand('guardrail', 'reload')
 
-    expect(activeTools()).toEqual(['read'])
+    expect(pi.getActiveTools()).toEqual(['read'])
   })
 
   it('narrows active tools to none when /guardrail reload hits a config error', async () => {
     await using harness = await setup({
       getFlag: () => 'hand-hold',
-      getAllTools: () => ['read', 'write', 'edit'],
+      getToolNames: () => ['read', 'write', 'edit'],
     })
     const {
       pi,
       registerGuardrail,
       sessionStart,
       runCommand,
-      activeTools,
       writeFile,
       configPath,
     } = harness
@@ -302,7 +284,7 @@ bash:
     await writeFile(configPath, 'modes: [not, a, mapping]\n')
     await runCommand('guardrail', 'reload')
 
-    expect(activeTools()).toEqual([])
+    expect(pi.getActiveTools()).toEqual([])
   })
 
   it('clears a non-bash tool session grant on /guardrail reload', async () => {

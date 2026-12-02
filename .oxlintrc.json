@@ -4,5 +4,13 @@
   "options": {
     "typeAware": true
   },
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.spec.ts"],
+      "rules": {
+        "typescript/unbound-method": "off"
+      }
+    }
+  ],
   "ignorePatterns": ["pi-web-fetch", "pi-sandbox", "pi-neuralwatt"]
 }

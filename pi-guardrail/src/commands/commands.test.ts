@@ -548,22 +548,16 @@ bash:
     const registered = ['read', 'grep', 'find', 'ls', 'write', 'edit', 'bash']
     await using harness = await setup({
       getFlag: () => 'read-only',
-      getAllTools: () => [...registered],
+      getToolNames: () => [...registered],
     })
-    const {
-      pi,
-      registerGuardrail,
-      sessionStart,
-      runCommand,
-      toolCall,
-      activeTools,
-    } = harness
+    const { pi, registerGuardrail, sessionStart, runCommand, toolCall } =
+      harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
     await runCommand('guardrail', 'off')
 
-    expect(activeTools()).toEqual([
+    expect(pi.getActiveTools()).toEqual([
       'read',
       'grep',
       'find',
@@ -582,10 +576,9 @@ bash:
     const registered = ['read', 'grep', 'find', 'ls', 'write', 'edit', 'bash']
     await using harness = await setup({
       getFlag: () => 'read-only',
-      getAllTools: () => [...registered],
+      getToolNames: () => [...registered],
     })
-    const { pi, registerGuardrail, sessionStart, runCommand, activeTools } =
-      harness
+    const { pi, registerGuardrail, sessionStart, runCommand } = harness
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
@@ -598,7 +591,7 @@ bash:
     await runCommand('guardrail', 'read-only')
     await runCommand('guardrail', 'off')
 
-    expect(activeTools()).toEqual(['read', 'grep'])
+    expect(pi.getActiveTools()).toEqual(['read', 'grep'])
   })
 
   it('disables enforcement when /guardrail off is run in config-error deny-all mode', async () => {
