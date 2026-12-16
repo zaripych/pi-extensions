@@ -30,7 +30,7 @@ it('runs an interactive command with snapshots and keys', async () => {
   } = harness
 
   const snapshots = await withOperationInBackground({
-    operation: () => runCommand('focus', ''),
+    operation: () => runCommand({ name: 'focus' }),
     interaction: async () => {
       const paused = await waitForTextToAppear({
         text: 'focus session: paused',
@@ -70,7 +70,7 @@ it('times out when the interaction does not close the component', async () => {
 
   await expect(
     harness.withOperationInBackground({
-      operation: () => harness.runCommand('demo', ''),
+      operation: () => harness.runCommand({ name: 'demo' }),
       interaction: () => harness.waitForTextToAppear({ text: 'stays open' }),
       timeoutMs: 2,
     })

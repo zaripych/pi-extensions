@@ -1,4 +1,11 @@
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  readFile,
+  readdir,
+  realpath,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { join } from 'node:path'
 import { combineHarnesses } from 'foundation/testing/harness/combineHarnesses'
 import { expect, it } from 'vitest'
@@ -192,4 +199,20 @@ it('preserves staged, unstaged, and untracked files', async () => {
   expect(
     await snapshotGit('ls-files', '--others', '--exclude-standard')
   ).toEqual(['untracked.ts'])
+})
+
+it('returns a canonical realpath cwd even when tmpdir is a symlink', async () => {
+  await using harness = await setup()
+  await harness.commitFile({ fileName: 'tracked.ts' })
+  const targetDir = join(harness.tmpdir(), 'real-tmp')
+  const symlinkDir = join(harness.tmpdir(), 'link-tmp')
+  await mkdir(targetDir)
+  await symlink(targetDir, symlinkDir)
+  harness.tmpdir.mockReturnValue(symlinkDir)
+
+  await using snapshot = await harness.acquireReviewSnapshot({
+    cwd: harness.repoDir(),
+  })
+
+  expect(snapshot.cwd).toBe(await realpath(snapshot.cwd))
 })

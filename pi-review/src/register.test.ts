@@ -41,7 +41,7 @@ it('does not start a review when the user cancels setup', async () => {
   } = harness
 
   await withOperationInBackground({
-    operation: () => runCommand('review', ''),
+    operation: () => runCommand({ name: 'review' }),
     interaction: async () => {
       await waitForTextToAppear({ text: 'Ctrl+Enter' })
       pressKey(Keys.escape)
@@ -102,7 +102,7 @@ it('selects a model from pi ModelSelectorComponent scoped to chooseFrom', async 
   )
 
   await withOperationInBackground({
-    operation: () => runCommand('review', ''),
+    operation: () => runCommand({ name: 'review' }),
     interaction: async () => {
       await waitForTextToAppear({ text: 'Ctrl+Enter' })
       pressKey(Keys.down)
@@ -161,7 +161,7 @@ it('defaults model selector scope to scopedModels when chooseFrom is empty', asy
   } = harness
 
   await withOperationInBackground({
-    operation: () => runCommand('review', ''),
+    operation: () => runCommand({ name: 'review' }),
     interaction: async () => {
       await waitForTextToAppear({ text: 'Ctrl+Enter' })
       pressKey(Keys.down)
@@ -196,7 +196,8 @@ it('starts a review when the user submits the review form', async () => {
   } = harness
 
   await withOperationInBackground({
-    operation: () => runCommand('review', 'check error handling'),
+    operation: () =>
+      runCommand({ name: 'review', args: 'check error handling' }),
     interaction: async () => {
       await waitForTextToAppear({ text: 'Ctrl+Enter' })
       pressKey(Keys.ctrlEnter)
@@ -228,7 +229,7 @@ it('reviews in the background and delivers the result to the conversation', asyn
   })
   const { runCommand, sendMessage, statuses, waitForReviewToFinish } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   completeSession()
   await waitForReviewToFinish()
 
@@ -269,7 +270,7 @@ it('maps finding paths from the snapshot back to the working directory', async (
   })
   const { runCommand, sendMessage, waitForReviewToFinish } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await waitForReviewToFinish()
 
   expect(sendMessage.mock.calls[0]?.[0]).toEqual(
@@ -300,7 +301,7 @@ it('notifies and clears the status when the review fails', async () => {
     waitForReviewToFinish,
   } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await waitForReviewToFinish()
 
   expect(notifications).toContainEqual({
@@ -320,7 +321,7 @@ it('notifies when delivering the result fails', async () => {
     throw new Error('delivery failed')
   })
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await waitForReviewToFinish()
 
   expect(notifications).toContainEqual({
@@ -341,7 +342,7 @@ it('delivers the review result when the command resolves in print mode', async (
   })
   const { runCommand, sendMessage } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
 
   expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
@@ -368,7 +369,7 @@ it('warns when the review config is invalid and still runs the review', async ()
   } = harness
   await writeFile(configPath, 'model: 42\n')
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await waitForReviewToFinish()
 
   expect(notifications).toContainEqual({
@@ -396,7 +397,7 @@ it('sends the reviewer the selected instructions and the target prompt', async (
   })
   const { notifications, runCommand, runReviewSession } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
 
   expect(notifications).toContainEqual({
     message: 'Using review instructions: docs/security.review.md',
@@ -423,23 +424,17 @@ it('falls back to the bundled correctness instructions', async () => {
   await using harness = await setup({
     collectReviewParams: async () => reviewParams,
   })
-  const {
-    getCorrectnessInstructionsContent,
-    notifications,
-    runCommand,
-    runReviewSession,
-  } = harness
+  const { notifications, runCommand, runReviewSession } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
 
   expect(notifications).toContainEqual({
     message: 'Using review instructions: Correctness',
     level: 'info',
   })
-  const correctnessContent = await getCorrectnessInstructionsContent()
   expect(runReviewSession).toHaveBeenCalledWith(
     expect.objectContaining({
-      taskPrompt: expect.stringContaining(correctnessContent),
+      taskPrompt: expect.stringContaining('# Correctness review instructions'),
     })
   )
 })
@@ -448,7 +443,7 @@ it('notifies when no review is running to cancel', async () => {
   await using harness = await setup()
   const { notifications, runCommand } = harness
 
-  await runCommand('review-cancel', '')
+  await runCommand({ name: 'review-cancel' })
 
   expect(notifications).toContainEqual({
     message: 'No reviews are running.',
@@ -478,8 +473,8 @@ it('cancels the running review without asking which one', async () => {
     sendMessage,
   } = harness
 
-  await runCommand('review', '')
-  await runCommand('review-cancel', '')
+  await runCommand({ name: 'review' })
+  await runCommand({ name: 'review-cancel' })
   await waitForReviewToFinish()
 
   expect(selectPrompts).toEqual([])
@@ -520,9 +515,9 @@ it('asks which review to cancel and cancels only the selected one', async () => 
       [Symbol.asyncDispose]: disposeSecond,
     })
 
-  await runCommand('review', '')
-  await runCommand('review', '')
-  await runCommand('review-cancel', '')
+  await runCommand({ name: 'review' })
+  await runCommand({ name: 'review' })
+  await runCommand({ name: 'review-cancel' })
   await waitForReviewToFinish()
 
   expect(selectPrompts).toEqual([
@@ -560,10 +555,10 @@ it('aborts running reviews on shutdown and ignores /review until a new session s
     waitForReviewToFinish,
   } = harness
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await sessionShutdown(fakeSessionShutdownEvent())
   await waitForReviewToFinish()
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
 
   expect(disposeSnapshot).toHaveBeenCalledTimes(1)
   expect(statuses.at(-1)).toEqual({ key: 'review', status: undefined })
@@ -585,7 +580,7 @@ it('accepts reviews again after a new session starts', async () => {
 
   await sessionShutdown(fakeSessionShutdownEvent())
   await sessionStart(fakeSessionStartEvent())
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await waitForReviewToFinish()
 
   expect(runReviewSession).toHaveBeenCalledTimes(1)
@@ -616,10 +611,10 @@ it('rejects a second review while preparation is still running', async () => {
   } = harness
 
   await withOperationInBackground({
-    operation: () => runCommand('review', ''),
+    operation: () => runCommand({ name: 'review' }),
     interaction: async () => {
       await waitForTextToAppear({ text: 'Preparing review...' })
-      await runCommand('review', '')
+      await runCommand({ name: 'review' })
       pressKey(Keys.escape)
     },
   })
@@ -653,7 +648,7 @@ it('aborts in-flight review preparation on session_shutdown and does not start t
   } = harness
 
   await withOperationInBackground({
-    operation: () => runCommand('review', ''),
+    operation: () => runCommand({ name: 'review' }),
     interaction: async () => {
       await waitForTextToAppear({ text: 'Preparing review...' })
       await sessionShutdown(fakeSessionShutdownEvent())
@@ -678,7 +673,7 @@ it('keeps handling review events when a subscriber fails', async () => {
     throw new Error('handler boom')
   })
 
-  await runCommand('review', '')
+  await runCommand({ name: 'review' })
   await waitForReviewToFinish()
 
   expect(notifications).toContainEqual({
@@ -687,4 +682,189 @@ it('keeps handling review events when a subscriber fails', async () => {
   })
   expect(sendMessage).toHaveBeenCalledTimes(1)
   expect(statuses.at(-1)).toEqual({ key: 'review', status: undefined })
+})
+
+it('runs /review via claude CLI in print mode when useClaudeCli is enabled for an anthropic model', async () => {
+  const finding = fakeFinding({
+    title: 'Fix off-by-one loop bound',
+    code_location: {
+      absolute_file_path: '/test/review-snapshot/src/pricing.ts',
+      line_range: { start: 3, end: 5 },
+    },
+  })
+  const output = fakeReviewOutput({ findings: [finding] })
+  const model = fakeModel({ provider: 'anthropic', id: 'claude-sonnet-4-6' })
+  await using harness = await setup({
+    mode: () => 'print',
+    modelRegistry: () => fakeModelRegistry({ models: [model] }),
+    acquireReviewSnapshot: async () => ({
+      cwd: '/test/review-snapshot',
+      async [Symbol.asyncDispose]() {},
+    }),
+    runClaudeCli: async () => ({
+      exitCode: 0,
+      stdout: JSON.stringify([
+        { type: 'system', subtype: 'init' },
+        {
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          structured_output: output,
+        },
+      ]),
+      stderr: '',
+    }),
+  })
+  const {
+    configPath,
+    createAgentSession,
+    runClaudeCli,
+    runCommand,
+    sendMessage,
+    writeFile,
+  } = harness
+  await writeFile(configPath, 'useClaudeCli: true\n')
+
+  await runCommand({ name: 'review' })
+
+  expect(createAgentSession).not.toHaveBeenCalled()
+  expect(runClaudeCli).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      cwd: '/test/review-snapshot',
+      args: expect.arrayContaining([
+        '-p',
+        '--model',
+        'claude-sonnet-4-6',
+        '--output-format',
+        'json',
+        '--tools',
+        'Read,Grep,Glob,Bash',
+      ]),
+    })
+  )
+  expect(sendMessage).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      customType: 'review',
+      display: true,
+      content: expect.stringContaining(finding.title),
+      details: {
+        ...output,
+        modelId: 'anthropic/claude-sonnet-4-6',
+        findings: [
+          {
+            ...finding,
+            code_location: {
+              ...finding.code_location,
+              absolute_file_path: join(harness.ctx.cwd, 'src/pricing.ts'),
+            },
+          },
+        ],
+      },
+    }),
+    { deliverAs: 'followUp' }
+  )
+})
+
+it('falls back to the pi review session when claude CLI is not installed', async () => {
+  const model = fakeModel({ provider: 'anthropic', id: 'claude-sonnet-4-6' })
+  await using harness = await setup({
+    mode: () => 'print',
+    modelRegistry: () => fakeModelRegistry({ models: [model] }),
+    runClaudeCli: async () => ({ notFound: true }),
+  })
+  const {
+    configPath,
+    createAgentSession,
+    runClaudeCli,
+    runCommand,
+    sendMessage,
+    writeFile,
+  } = harness
+  await writeFile(configPath, 'useClaudeCli: true\n')
+
+  await runCommand({ name: 'review' })
+
+  expect(runClaudeCli).toHaveBeenCalledTimes(1)
+  expect(createAgentSession).toHaveBeenCalledTimes(1)
+  expect(sendMessage).toHaveBeenCalledTimes(1)
+})
+
+it('notifies an error when claude CLI returns an error result', async () => {
+  const model = fakeModel({ provider: 'anthropic', id: 'claude-sonnet-4-6' })
+  await using harness = await setup({
+    mode: () => 'print',
+    modelRegistry: () => fakeModelRegistry({ models: [model] }),
+    runClaudeCli: async () => ({
+      exitCode: 1,
+      stdout: JSON.stringify({
+        type: 'result',
+        is_error: true,
+        result: 'rate limited',
+      }),
+      stderr: '',
+    }),
+  })
+  const { configPath, notifications, runCommand, sendMessage, writeFile } =
+    harness
+  await writeFile(configPath, 'useClaudeCli: true\n')
+
+  await runCommand({ name: 'review' })
+
+  expect(notifications).toContainEqual({
+    message: expect.stringContaining('rate limited'),
+    level: 'error',
+  })
+  expect(sendMessage).not.toHaveBeenCalled()
+})
+
+it('notifies an error when claude CLI returns invalid JSON', async () => {
+  const model = fakeModel({ provider: 'anthropic', id: 'claude-sonnet-4-6' })
+  await using harness = await setup({
+    mode: () => 'print',
+    modelRegistry: () => fakeModelRegistry({ models: [model] }),
+    runClaudeCli: async () => ({
+      exitCode: 0,
+      stdout: 'not json',
+      stderr: '',
+    }),
+  })
+  const { configPath, notifications, runCommand, sendMessage, writeFile } =
+    harness
+  await writeFile(configPath, 'useClaudeCli: true\n')
+
+  await runCommand({ name: 'review' })
+
+  expect(notifications).toContainEqual({
+    message: expect.stringContaining('invalid JSON'),
+    level: 'error',
+  })
+  expect(sendMessage).not.toHaveBeenCalled()
+})
+
+it('notifies an error when claude CLI returns invalid structured output', async () => {
+  const model = fakeModel({ provider: 'anthropic', id: 'claude-sonnet-4-6' })
+  await using harness = await setup({
+    mode: () => 'print',
+    modelRegistry: () => fakeModelRegistry({ models: [model] }),
+    runClaudeCli: async () => ({
+      exitCode: 0,
+      stdout: JSON.stringify({
+        type: 'result',
+        is_error: false,
+        structured_output: { findings: 'invalid' },
+      }),
+      stderr: '',
+    }),
+  })
+  const { configPath, notifications, runCommand, sendMessage, writeFile } =
+    harness
+  await writeFile(configPath, 'useClaudeCli: true\n')
+
+  await runCommand({ name: 'review' })
+
+  expect(notifications).toContainEqual({
+    message: expect.stringContaining('no valid structured review output'),
+    level: 'error',
+  })
+  expect(sendMessage).not.toHaveBeenCalled()
 })

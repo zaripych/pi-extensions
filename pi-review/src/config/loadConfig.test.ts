@@ -11,19 +11,14 @@ describe('loadConfig', () => {
 
     const result = await harness.loadConfig()
 
-    const expectedPromptContent = await harness.getSystemPromptContent()
-    const expectedCorrectnessContent =
-      await harness.getCorrectnessInstructionsContent()
-
     expect(result).toEqual({
       config: {
         tools: ['read', 'grep', 'find', 'ls'],
         reviewInstructionsGlob: '**/*.review.md',
-        systemPromptContent: expectedPromptContent,
-        correctnessInstructionsContent: expectedCorrectnessContent,
         thresholds: {
           minConfidence: 0.0,
         },
+        useClaudeCli: false,
       },
       configError: undefined,
       warnings: [],
@@ -63,19 +58,15 @@ describe('loadConfig', () => {
 
     const result = await harness.loadConfig()
 
-    const expectedCorrectnessContent =
-      await harness.getCorrectnessInstructionsContent()
-
     expect(result).toEqual({
       config: {
         model: 'anthropic/claude-sonnet-4-20250514',
-        systemPromptContent: await harness.getSystemPromptContent(),
-        correctnessInstructionsContent: expectedCorrectnessContent,
         tools: ['read', 'grep'],
         reviewInstructionsGlob: '**/*.review.md',
         thresholds: {
           minConfidence: 0.75,
         },
+        useClaudeCli: false,
       },
       configError: undefined,
       warnings: [],

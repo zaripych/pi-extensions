@@ -21,9 +21,6 @@ export const setupLoadConfig = configureHarnesses(
           configPath,
           obsoleteSystemPromptPath,
         }),
-        getSystemPromptContent: loadConfig.defaultDeps.getSystemPromptContent,
-        getCorrectnessInstructionsContent:
-          loadConfig.defaultDeps.getCorrectnessInstructionsContent,
         readFile: loadConfig.defaultDeps.readFile,
         writeFile: loadConfig.defaultDeps.writeFile,
         mkdir: loadConfig.defaultDeps.mkdir,

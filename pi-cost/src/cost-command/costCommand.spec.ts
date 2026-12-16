@@ -58,7 +58,7 @@ describe('registerCostCommand', () => {
     } = harness
 
     const spend = await withOperationInBackground({
-      operation: () => runCommand('cost', ''),
+      operation: () => runCommand({ name: 'cost' }),
       interaction: async () => {
         const screen = await waitForTextToAppear({
           text: 'total paid this cycle:',
@@ -100,7 +100,7 @@ describe('registerCostCommand', () => {
     } = harness
 
     const consumption = await withOperationInBackground({
-      operation: () => runCommand('cost', ''),
+      operation: () => runCommand({ name: 'cost' }),
       interaction: async () => {
         await waitForTextToAppear({ text: 'total paid this cycle:' })
         pressKey('m')
@@ -145,7 +145,7 @@ describe('registerCostCommand', () => {
     } = harness
 
     const modelValue = await withOperationInBackground({
-      operation: () => runCommand('cost', ''),
+      operation: () => runCommand({ name: 'cost' }),
       interaction: async () => {
         await waitForTextToAppear({ text: 'total paid this cycle:' })
         pressKey(Keys.tab)
@@ -184,7 +184,7 @@ describe('registerCostCommand', () => {
     } = harness
 
     const spend = await withOperationInBackground({
-      operation: () => runCommand('cost', ''),
+      operation: () => runCommand({ name: 'cost' }),
       interaction: async () => {
         await waitForTextToAppear({ text: 'total paid this cycle:' })
         pressKey(Keys.tab)
@@ -231,7 +231,7 @@ describe('registerCostCommand', () => {
 
     await expect(
       withOperationInBackground({
-        operation: () => runCommand('cost', ''),
+        operation: () => runCommand({ name: 'cost' }),
         interaction: async () => {
           await waitForTextToAppear({ text: 'total paid this cycle:' })
           pressKey('q')
@@ -256,7 +256,7 @@ describe('registerCostCommand', () => {
     } = harness
 
     const error = await withOperationInBackground({
-      operation: () => runCommand('cost', ''),
+      operation: () => runCommand({ name: 'cost' }),
       interaction: async () => {
         const screen = await waitForTextToAppear({
           text: 'billing capture failed: route failed',
@@ -283,7 +283,7 @@ describe('registerCostCommand', () => {
     })
     harness.registerCostCommand(harness.pi)
 
-    await harness.runCommand('cost', '')
+    await harness.runCommand({ name: 'cost' })
 
     expect(harness.notifications[0]?.message).toBe(
       'The /cost report needs an interactive terminal'

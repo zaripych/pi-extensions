@@ -3,8 +3,8 @@ import { configureDependencies } from 'foundation/testing/harness/configureDepen
 import { configureHarnesses } from 'foundation/testing/harness/configureHarnesses'
 import { withDeps } from 'foundation/testing/harness/withDeps'
 import { setupLoadConfig } from './config/loadConfig.harness'
-import { fakeReviewOutput } from './output/reviewOutput.fakes'
 import { createReviewCommand } from './createReviewCommand'
+import { setupRunReviewSession } from './session/runReviewSession.harness'
 import { setupCollectReviewParams } from './setup/collectReviewParams.harness'
 import { setupResolveTarget } from './setup/resolveTarget.harness'
 
@@ -15,6 +15,7 @@ export const setupCreateReviewCommand = configureHarnesses(
   setupLoadConfig,
   setupCollectReviewParams,
   setupResolveTarget,
+  setupRunReviewSession,
   async (userDeps) => {
     const deps = configureDependencies(
       {
@@ -26,7 +27,6 @@ export const setupCreateReviewCommand = configureHarnesses(
           cwd: faker.system.directoryPath(),
           async [Symbol.asyncDispose]() {},
         }),
-        runReviewSession: async () => ({ output: fakeReviewOutput() }),
       }
     )
     return {

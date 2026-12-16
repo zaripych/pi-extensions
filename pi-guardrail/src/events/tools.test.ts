@@ -211,7 +211,7 @@ bash:
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
-    await runCommand('guardrail', 'read-only')
+    await runCommand({ name: 'guardrail', args: 'read-only' })
 
     expect(pi.getActiveTools()).toEqual(['read', 'grep', 'find', 'ls'])
   })
@@ -226,8 +226,8 @@ bash:
 
     await registerGuardrail({ pi })
     await toolCall(fakeToolCallEvent({ toolName: 'write' }))
-    await runCommand('guardrail', 'read-only')
-    await runCommand('guardrail', 'hand-hold')
+    await runCommand({ name: 'guardrail', args: 'read-only' })
+    await runCommand({ name: 'guardrail', args: 'hand-hold' })
     await toolCall(fakeToolCallEvent({ toolName: 'write' }))
 
     expect(selectPrompts).toHaveLength(2)
@@ -260,7 +260,7 @@ bash:
   dangerous: []
 `
     )
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
 
     expect(pi.getActiveTools()).toEqual(['read'])
   })
@@ -282,7 +282,7 @@ bash:
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
     await writeFile(configPath, 'modes: [not, a, mapping]\n')
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
 
     expect(pi.getActiveTools()).toEqual([])
   })
@@ -297,7 +297,7 @@ bash:
 
     await registerGuardrail({ pi })
     await toolCall(fakeToolCallEvent({ toolName: 'write' }))
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
     await toolCall(fakeToolCallEvent({ toolName: 'write' }))
 
     expect(selectPrompts).toHaveLength(2)

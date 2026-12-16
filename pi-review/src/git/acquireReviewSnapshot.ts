@@ -306,7 +306,7 @@ export async function acquireReviewSnapshot(
     )
     params.signal?.throwIfAborted()
     return {
-      cwd,
+      cwd: await realpath(cwd),
       [Symbol.asyncDispose]: release,
     }
   } catch (error) {

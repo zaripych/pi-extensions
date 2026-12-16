@@ -49,6 +49,12 @@ export const reviewConfigSchema = z.object({
     })
     .default({ minConfidence: 0 })
     .describe('Thresholds for filtering review findings.'),
+  useClaudeCli: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Run anthropic/* reviews via the local claude CLI when available instead of a pi session.'
+    ),
 })
 
 export type ReviewConfig = z.infer<typeof reviewConfigSchema>

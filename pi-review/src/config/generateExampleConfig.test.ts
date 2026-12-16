@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 import { generateExampleConfig } from './generateExampleConfig'
 
 describe('generateExampleConfig', () => {
@@ -25,5 +26,8 @@ describe('generateExampleConfig', () => {
     expect(yaml).toContain('reviewInstructionsGlob:')
     expect(yaml).toContain('**/*.review.md')
     expect(yaml).toContain('minConfidence: 0')
+    expect(parseYaml(yaml)).toEqual(
+      expect.objectContaining({ useClaudeCli: false })
+    )
   })
 })

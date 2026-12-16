@@ -1,10 +1,6 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { parse as parseYaml } from 'yaml'
-import {
-  getCorrectnessInstructionsContent,
-  getSystemPromptContent,
-} from './defaults'
 import { generateExampleConfig } from './generateExampleConfig'
 import { getConfigPaths } from './getConfigPaths'
 import {
@@ -24,8 +20,6 @@ async function fileExists(path: string): Promise<boolean> {
 
 const defaultDeps = {
   getConfigPaths,
-  getSystemPromptContent,
-  getCorrectnessInstructionsContent,
   readFile: (path: string) => readFile(path, 'utf-8'),
   writeFile: (path: string, content: string) =>
     writeFile(path, content, 'utf-8'),
@@ -33,13 +27,8 @@ const defaultDeps = {
   fileExists,
 }
 
-export type LoadedConfig = ReviewConfig & {
-  systemPromptContent: string
-  correctnessInstructionsContent: string
-}
-
 export type LoadConfigResult = {
-  config: LoadedConfig
+  config: ReviewConfig
   configError: string | undefined
   warnings: string[]
 }
@@ -115,18 +104,8 @@ export async function loadConfig(
     generateExampleConfig()
   )
 
-  const [systemPromptContent, correctnessInstructionsContent] =
-    await Promise.all([
-      deps.getSystemPromptContent(),
-      deps.getCorrectnessInstructionsContent(),
-    ])
-
   return {
-    config: {
-      ...config,
-      systemPromptContent,
-      correctnessInstructionsContent,
-    },
+    config,
     configError,
     warnings: deprecationWarning ? [deprecationWarning] : [],
   }

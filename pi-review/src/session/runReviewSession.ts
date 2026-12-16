@@ -8,12 +8,38 @@ import {
   SessionManager,
   SettingsManager,
 } from '@earendil-works/pi-coding-agent'
-import type { LoadedConfig } from '../config/loadConfig'
-import { finishReviewTool } from './finishReviewTool'
+import { getPiSystemPrompt } from '../config/defaults'
+import type { ReviewConfig } from '../config/validateConfig'
 import { extractReviewOutput } from '../output/extractReviewOutput'
 import { filterFindings } from '../output/filterFindings'
 import type { ReviewOutput } from '../output/reviewOutputSchema'
+import { finishReviewTool } from './finishReviewTool'
 import { reviewerGitTool } from './reviewerGitTool'
+import { runClaudeReviewSession } from './runClaudeReviewSession'
+
+type ReviewSessionParams = {
+  config: ReviewConfig
+  cwd: string
+  modelId: string
+  createModelRuntime: (modelId: string) => Promise<{
+    model: Model<Api> | undefined
+    modelRuntime: ModelRuntime
+  }>
+  taskPrompt: string
+  includeAgentsMd?: boolean
+  signal?: AbortSignal
+}
+
+type ReviewSessionResult =
+  | { output: ReviewOutput }
+  | { error: string }
+  | { cancelled: true }
+
+const defaultDeps = {
+  runClaudeReviewSession,
+  createAgentSession,
+  createSessionManager: (cwd: string) => SessionManager.create(cwd),
+}
 
 function formatSessionError(params: {
   errorMessage: string | undefined
@@ -29,20 +55,16 @@ function formatSessionError(params: {
   return lines.join('\n')
 }
 
-export async function runReviewSession(params: {
-  config: LoadedConfig
-  cwd: string
-  modelId: string
-  createModelRuntime: (modelId: string) => Promise<{
-    model: Model<Api> | undefined
-    modelRuntime: ModelRuntime
-  }>
-  taskPrompt: string
-  includeAgentsMd?: boolean
-  signal?: AbortSignal
-}): Promise<
-  { output: ReviewOutput } | { error: string } | { cancelled: true }
-> {
+function parseAnthropicModelId(modelId: string): string | undefined {
+  if (!modelId.startsWith('anthropic/')) return undefined
+  const id = modelId.slice('anthropic/'.length)
+  return id.length > 0 ? id : undefined
+}
+
+async function runPiReviewSession(
+  params: ReviewSessionParams,
+  deps: typeof defaultDeps
+): Promise<ReviewSessionResult> {
   const { config, cwd, modelId, taskPrompt } = params
 
   if (params.signal?.aborted) {
@@ -55,6 +77,7 @@ export async function runReviewSession(params: {
   }
 
   const agentDir = getAgentDir()
+  const systemPromptContent = await getPiSystemPrompt()
 
   const loader = new DefaultResourceLoader({
     cwd,
@@ -63,14 +86,14 @@ export async function runReviewSession(params: {
     noSkills: true,
     noPromptTemplates: true,
     noContextFiles: !params.includeAgentsMd,
-    systemPromptOverride: () => config.systemPromptContent,
+    systemPromptOverride: () => systemPromptContent,
   })
 
   await loader.reload()
 
-  const sessionManager = SessionManager.create(cwd)
+  const sessionManager = deps.createSessionManager(cwd)
 
-  const { session } = await createAgentSession({
+  const { session } = await deps.createAgentSession({
     cwd,
     agentDir,
     model,
@@ -163,3 +186,31 @@ export async function runReviewSession(params: {
   }
   return { output: filterFindings({ output, thresholds: config.thresholds }) }
 }
+
+export async function runReviewSession(
+  params: ReviewSessionParams,
+  deps = defaultDeps
+): Promise<ReviewSessionResult> {
+  const claudeModelId = params.config.useClaudeCli
+    ? parseAnthropicModelId(params.modelId)
+    : undefined
+
+  if (claudeModelId !== undefined) {
+    const cliResult = await deps.runClaudeReviewSession({
+      config: params.config,
+      cwd: params.cwd,
+      claudeModelId,
+      taskPrompt: params.taskPrompt,
+      includeAgentsMd: params.includeAgentsMd,
+      signal: params.signal,
+    })
+
+    if (!('notFound' in cliResult)) {
+      return cliResult
+    }
+  }
+
+  return runPiReviewSession(params, deps)
+}
+
+runReviewSession.defaultDeps = defaultDeps

@@ -39,17 +39,3 @@ Return every finding that qualifies under the applicable instructions. Do not st
 The comments will be presented as inline code review comments. Avoid unnecessary location details in the comment body. Keep each line range as short as possible for interpreting the issue. Avoid ranges longer than 5–10 lines. Choose the tightest subrange that pinpoints the problem, and ensure the code location overlaps the diff.
 
 Set each `confidence_score` to your confidence that the finding qualifies under the applicable instructions. Set `overall_confidence_score` to your confidence in the review as a whole.
-
-## Output format
-
-When the review is complete, call the `finish-review` tool with the findings. This is the only way to submit results. Do not output raw JSON.
-
-- The `finish-review` tool accepts `findings`, `overall_explanation`, and `overall_confidence_score`.
-- Each finding must include `title`, `body`, `confidence_score`, and `code_location` with `absolute_file_path` and `line_range`. `priority` is optional.
-- If there are no qualifying findings, call `finish-review` with an empty `findings` array.
-- Do not generate a PR fix.
-
-## Tool usage
-
-- Use `reviewer-git` for all git operations, including diffs, status, show, and log. Do not request `bash`.
-- Use `read`, `grep`, `find`, and `ls` to explore the codebase around changes.

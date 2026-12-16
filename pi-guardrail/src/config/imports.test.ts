@@ -292,7 +292,7 @@ dangerous: []
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -347,7 +347,7 @@ dangerous: []
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -393,7 +393,7 @@ dangerous: []
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -440,7 +440,7 @@ dangerous: []
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -562,7 +562,7 @@ dangerous: [git stash]
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {

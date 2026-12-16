@@ -19,7 +19,7 @@ describe('commands end to end', () => {
       const { pi, registerGuardrail, runCommand, toolCall } = harness
 
       await registerGuardrail({ pi })
-      await runCommand('guardrail', 'read-only')
+      await runCommand({ name: 'guardrail', args: 'read-only' })
       const result = await toolCall(
         fakeBashToolCallEvent({ command: 'npm install' })
       )
@@ -43,7 +43,7 @@ describe('commands end to end', () => {
         harness
 
       await registerGuardrail({ pi })
-      await runCommand('guardrail', 'hand-hold')
+      await runCommand({ name: 'guardrail', args: 'hand-hold' })
       await toolCall(fakeBashToolCallEvent({ command: 'npm install' }))
 
       expect(selectPrompts).toHaveLength(1)
@@ -68,7 +68,7 @@ describe('commands end to end', () => {
     } = harness
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'read-only')
+    await runCommand({ name: 'guardrail', args: 'read-only' })
     const result = await toolCall(fakeReadToolCallEvent())
 
     expect(notifications).toEqual([
@@ -97,8 +97,8 @@ describe('commands end to end', () => {
 
     await registerGuardrail({ pi })
     await toolCall(fakeBashToolCallEvent({ command: 'npm install' }))
-    await runCommand('guardrail', 'read-only')
-    await runCommand('guardrail', 'hand-hold')
+    await runCommand({ name: 'guardrail', args: 'read-only' })
+    await runCommand({ name: 'guardrail', args: 'hand-hold' })
     respondToSelect.mockImplementation(() => 'Abort')
     await toolCall(fakeBashToolCallEvent({ command: 'npm install' }))
 
@@ -137,7 +137,7 @@ bash:
   dangerous: []
 `
     )
-    await runCommand('guardrail', 'read-only')
+    await runCommand({ name: 'guardrail', args: 'read-only' })
     const after = await toolCall(
       fakeBashToolCallEvent({ command: 'npm install' })
     )
@@ -196,7 +196,7 @@ bash:
   dangerous: []
 `
     )
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
     const after = await toolCall(fakeBashToolCallEvent({ command: 'pwd' }))
 
     expect(before).toEqual({
@@ -223,7 +223,7 @@ bash:
 
     await registerGuardrail({ pi })
     await toolCall(fakeBashToolCallEvent({ command: 'npm install' }))
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
     respondToSelect.mockImplementation(() => 'Abort')
     await toolCall(fakeBashToolCallEvent({ command: 'npm install' }))
 
@@ -236,7 +236,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('ok'), level: 'info' },
@@ -275,7 +275,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('ok'), level: 'info' },
@@ -314,7 +314,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('ok'), level: 'info' },
@@ -351,7 +351,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -398,7 +398,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -444,7 +444,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -470,7 +470,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(notifications).toEqual([
       {
@@ -494,7 +494,7 @@ bash:
     await registerGuardrail({ pi })
     expect(await fileExists(configPath)).toBe(false)
 
-    await runCommand('guardrail', 'doctor')
+    await runCommand({ name: 'guardrail', args: 'doctor' })
 
     expect(await fileExists(configPath)).toBe(false)
     expect(notifications).toEqual([
@@ -534,7 +534,7 @@ bash:
       commands: [git stash]
 `
     )
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
 
     expect(notifications).toEqual([
       {
@@ -555,7 +555,7 @@ bash:
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
-    await runCommand('guardrail', 'off')
+    await runCommand({ name: 'guardrail', args: 'off' })
 
     expect(pi.getActiveTools()).toEqual([
       'read',
@@ -582,14 +582,14 @@ bash:
 
     await registerGuardrail({ pi })
     await sessionStart(fakeSessionStartEvent())
-    await runCommand('guardrail', 'off')
+    await runCommand({ name: 'guardrail', args: 'off' })
 
     // A user or another extension changes the active tool set while guardrail
     // is off. Re-enabling and disabling again must restore this set, not the
     // tools captured at the first activation.
     pi.setActiveTools(['read', 'grep'])
-    await runCommand('guardrail', 'read-only')
-    await runCommand('guardrail', 'off')
+    await runCommand({ name: 'guardrail', args: 'read-only' })
+    await runCommand({ name: 'guardrail', args: 'off' })
 
     expect(pi.getActiveTools()).toEqual(['read', 'grep'])
   })
@@ -605,7 +605,7 @@ bash:
     const { pi, registerGuardrail, runCommand, toolCall } = harness
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'off')
+    await runCommand({ name: 'guardrail', args: 'off' })
     const result = await toolCall(
       fakeBashToolCallEvent({ command: 'npm install' })
     )
@@ -618,7 +618,7 @@ bash:
     const { pi, registerGuardrail, runCommand, toolCall } = harness
 
     await registerGuardrail({ pi })
-    await runCommand('read-only', '')
+    await runCommand({ name: 'read-only' })
     const result = await toolCall(
       fakeBashToolCallEvent({ command: 'npm install' })
     )
@@ -639,7 +639,7 @@ bash:
       harness
 
     await registerGuardrail({ pi })
-    await runCommand('hand-hold', '')
+    await runCommand({ name: 'hand-hold' })
     await toolCall(fakeBashToolCallEvent({ command: 'npm install' }))
 
     expect(selectPrompts).toHaveLength(1)
@@ -661,7 +661,7 @@ bash:
     await writeFile(configPath, 'modes: [not, a, mapping]\n')
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'reset-to-default')
+    await runCommand({ name: 'guardrail', args: 'reset-to-default' })
 
     expect(await readFile(configPath)).toEqual(defaultPolicyYaml)
   })
@@ -683,7 +683,7 @@ bash:
     await writeFile(configPath, original)
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'reset-to-default')
+    await runCommand({ name: 'guardrail', args: 'reset-to-default' })
 
     expect(await readFile(configPath)).toEqual(original)
   })
@@ -694,7 +694,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'status')
+    await runCommand({ name: 'guardrail', args: 'status' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('hand-hold'), level: 'info' },
@@ -707,7 +707,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', '')
+    await runCommand({ name: 'guardrail' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('read-only'), level: 'info' },
@@ -720,7 +720,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'status')
+    await runCommand({ name: 'guardrail', args: 'status' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('off'), level: 'info' },
@@ -739,7 +739,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'status')
+    await runCommand({ name: 'guardrail', args: 'status' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining('failing closed'), level: 'error' },
@@ -752,7 +752,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'status')
+    await runCommand({ name: 'guardrail', args: 'status' })
 
     expect(notifications).toEqual([
       {
@@ -792,9 +792,9 @@ bash:
       commands: [git stash]
 `
     )
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
     notifications.length = 0
-    await runCommand('guardrail', 'status')
+    await runCommand({ name: 'guardrail', args: 'status' })
 
     expect(notifications).toEqual([
       {
@@ -872,7 +872,7 @@ bash:
 
     await registerGuardrail({ pi })
     await writeFile(configPath, ':\nnot: parseable: {{{')
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
 
     expect(notifications).toEqual([
       { message: expect.stringContaining(configPath), level: 'error' },

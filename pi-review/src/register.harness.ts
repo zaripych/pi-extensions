@@ -3,6 +3,8 @@ import { configureHarnesses } from 'foundation/testing/harness/configureHarnesse
 import { withDeps } from 'foundation/testing/harness/withDeps'
 import { setupPiHarness } from 'shared/testing/pi.harness'
 import {
+  fakeModel,
+  fakeModelRuntime,
   fakeSessionShutdownEvent,
   fakeSessionStartEvent,
 } from 'shared/testing/pi/fakes'
@@ -21,8 +23,10 @@ export const setupRegisterReviewCommand = configureHarnesses(
     configureDependencies(
       { userDeps },
       {
-        createModelRuntimeFromModelRegistry:
-          registerReviewCommand.defaultDeps.createModelRuntimeFromModelRegistry,
+        createModelRuntimeFromModelRegistry: () => async () => ({
+          model: fakeModel(),
+          modelRuntime: fakeModelRuntime(),
+        }),
         // setupLoadConfig and first-render initTheme() perform real local disk I/O,
         // which exceeds setupMockObservation's 5 ms in-process default under parallel load.
         operationTimeoutMs: () => 250,

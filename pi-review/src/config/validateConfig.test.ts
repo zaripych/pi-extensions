@@ -19,6 +19,7 @@ describe('validateConfig', () => {
       thresholds: {
         minConfidence: 0.0,
       },
+      useClaudeCli: false,
     })
   })
 
@@ -31,6 +32,7 @@ describe('validateConfig', () => {
       thresholds: {
         minConfidence: 0.0,
       },
+      useClaudeCli: false,
     })
   })
 
@@ -163,5 +165,16 @@ describe('validateConfig', () => {
     raw.reviewInstructionsGlob = ''
 
     expect(() => validateConfig(raw)).toThrow('reviewInstructionsGlob')
+  })
+
+  it('accepts useClaudeCli set to true', () => {
+    const config = validateConfig({ useClaudeCli: true })
+    expect(config.useClaudeCli).toBe(true)
+  })
+
+  it('rejects non-boolean useClaudeCli', () => {
+    expect(() => validateConfig({ useClaudeCli: 'yes' })).toThrow(
+      'useClaudeCli'
+    )
   })
 })

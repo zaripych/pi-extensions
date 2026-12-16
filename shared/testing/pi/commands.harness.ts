@@ -35,11 +35,14 @@ export const setupPiCommands = configureHarnesses(
       return provider(prefix)
     }
 
-    async function runCommand(name: string, args: string): Promise<void> {
+    async function runCommand(params: {
+      name: string
+      args?: string
+    }): Promise<void> {
       activateRuntime()
-      const command = registeredCommands.get(name)
+      const command = registeredCommands.get(params.name)
       if (command === undefined) {
-        throw new Error(`No command registered with name "${name}"`)
+        throw new Error(`No command registered with name "${params.name}"`)
       }
       const commandCtx = fromPartial<ExtensionCommandContext>({
         ui: ctx.ui,
@@ -53,7 +56,7 @@ export const setupPiCommands = configureHarnesses(
           return ctx.scopedModels
         },
       })
-      await command.options.handler(args, commandCtx)
+      await command.options.handler(params.args ?? '', commandCtx)
     }
 
     return {

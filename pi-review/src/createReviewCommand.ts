@@ -1,3 +1,4 @@
+import { getCorrectnessInstructionsContent } from './config/defaults'
 import { loadConfig } from './config/loadConfig'
 import { formatReviewForContext } from './output/formatReviewForContext'
 import type { ReviewOutput } from './output/reviewOutputSchema'
@@ -132,7 +133,7 @@ export function createReviewCommand(
       })
     const selectedInstructions =
       reviewParams.reviewInstructions?.content ??
-      config.correctnessInstructionsContent
+      (await getCorrectnessInstructionsContent())
     const instructionsLabel =
       reviewParams.reviewInstructions?.path ?? 'Correctness'
     runtimeDeps.notify(

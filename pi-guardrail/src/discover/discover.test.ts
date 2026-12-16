@@ -28,7 +28,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(notifications).toEqual([
       {
@@ -52,7 +52,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(notifications).toEqual([
       {
@@ -74,7 +74,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     const message = notifications[0]?.message ?? ''
     expect(message).toMatch(/# unknown:/)
@@ -96,7 +96,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     const message = notifications[0]?.message ?? ''
     expect(message).toMatch(/read:[\s\S]*- gh pr list/)
@@ -115,7 +115,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(notifications).toEqual([
       { level: 'info', message: expect.stringContaining('gh list') },
@@ -138,7 +138,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(notifications).toEqual([
       { level: 'info', message: expect.stringContaining('gh list') },
@@ -159,7 +159,7 @@ describe('/guardrail discover', () => {
     await registerGuardrail({ pi })
     expect(await fileExists(configPath)).toBe(false)
 
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(await fileExists(configPath)).toBe(false)
   })
@@ -170,7 +170,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover')
+    await runCommand({ name: 'guardrail', args: 'discover' })
 
     expect(notifications).toEqual([
       { level: 'error', message: expect.stringContaining('Usage') },
@@ -198,7 +198,7 @@ describe('/guardrail discover', () => {
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
     const emitted = notifications[0]?.message ?? ''
 
     await writeFile(
@@ -215,7 +215,7 @@ bash:
 `
     )
     await writeFile(join(dirname(configPath), 'policy.gh.yaml'), emitted)
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
     const read = await toolCall(fakeBashToolCallEvent({ command: 'gh list' }))
 
     expect(read).toBeUndefined()
@@ -241,7 +241,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover false')
+    await runCommand({ name: 'guardrail', args: 'discover false' })
     const emitted = notifications[0]?.message ?? ''
 
     expect(emitted).toContain('command: "false"')
@@ -260,7 +260,7 @@ bash:
 `
     )
     await writeFile(join(dirname(configPath), 'policy.false.yaml'), emitted)
-    await runCommand('guardrail', 'reload')
+    await runCommand({ name: 'guardrail', args: 'reload' })
     const read = await toolCall(
       fakeBashToolCallEvent({ command: 'false list' })
     )
@@ -287,7 +287,7 @@ bash:
     } = harness
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
     const savedPath = join(dirname(configPath), 'guardrail.bash.gh.yaml')
 
     expect(await fileExists(savedPath)).toBe(true)
@@ -307,8 +307,8 @@ bash:
       harness
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'discover !!!')
-    await runCommand('guardrail', 'discover gh!!!cli..')
+    await runCommand({ name: 'guardrail', args: 'discover !!!' })
+    await runCommand({ name: 'guardrail', args: 'discover gh!!!cli..' })
 
     expect(
       await Promise.all([
@@ -342,7 +342,7 @@ bash:
     await writeFile(target, 'OLD CONTENT\n')
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(selectPrompts).toEqual([
       {
@@ -374,7 +374,7 @@ bash:
     await writeFile(target, 'OLD CONTENT\n')
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(await readFile(target)).toBe('OLD CONTENT\n')
   })
@@ -392,7 +392,7 @@ bash:
       harness
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(
       await fileExists(join(dirname(configPath), 'guardrail.bash.gh.yaml'))
@@ -419,7 +419,7 @@ bash:
     } = harness
 
     await registerGuardrail({ pi })
-    await runCommand('guardrail', 'discover gh')
+    await runCommand({ name: 'guardrail', args: 'discover gh' })
 
     expect(selectPrompts).toHaveLength(0)
     expect(
@@ -436,7 +436,7 @@ bash:
 
     await registerGuardrail({ pi })
     notifications.length = 0
-    await runCommand('guardrail', 'discover mystery')
+    await runCommand({ name: 'guardrail', args: 'discover mystery' })
 
     expect(notifications).toEqual([
       {
